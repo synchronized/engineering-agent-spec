@@ -1,6 +1,6 @@
 # Engineering Agent Specification
 
-- 版本：v1.0.0-rc.8
+- 版本：v1.0.0-rc.9
 - 状态：源码迁移模式候选版（Release Candidate）
 - 许可证：MIT
 - 仓库：`synchronized/engineering-agent-spec`
@@ -43,13 +43,13 @@ python tools/agent_spec.py init --project ../my-project --apply
 # 使用固定 Bundle 安装或升级（先预览）
 python tools/agent_spec.py update \
   --project ../my-project \
-  --bundle dist/engineering-agent-spec-v1.0.0-rc.8.zip \
+  --bundle dist/engineering-agent-spec-v1.0.0-rc.9.zip \
   --sha256 <trusted-sha256>
 
 # 明确授权后执行写入
 python tools/agent_spec.py update \
   --project ../my-project \
-  --bundle dist/engineering-agent-spec-v1.0.0-rc.8.zip \
+  --bundle dist/engineering-agent-spec-v1.0.0-rc.9.zip \
   --sha256 <trusted-sha256> \
   --apply
 
@@ -69,6 +69,12 @@ python tools/agent_spec.py verify --project ../my-project
 - 修复共享仓库或项目位于名为 `build` 的上级目录时，扫描器错误过滤 Skill 和 scripts 文件的问题。
 - 排除目录规则只检查扫描根目录下的相对路径，不检查绝对路径祖先。
 - 增加对应回归测试。
+
+## rc.9 修正
+
+- 修复 Agent Core 和共享 Skills 中残留的“适合 当前项目”占位表达，统一为自然的通用表述。
+- 项目与共享源码扫描报告将 Git 工作区状态明确区分为 clean、dirty、unknown，不再把无法读取 Git 状态误报为干净。
+- 确认并加强 Project Manifest、Profile、Workflow 和 Adapter 输入内容的漂移回归测试；Profile 内容哈希检测已在 rc.8 实现，本版补充 Workflow 与 Adapter 覆盖。
 
 ## 当前限制
 

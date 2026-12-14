@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.0.0-rc.9
+
+- 修复 Agent Core 和共享 Skills 中残留的项目占位表达。
+- 项目与共享源码扫描报告明确区分 clean、dirty、unknown Git 工作区状态。
+- 补充 Project Workflow 和 Skill Adapter 内容漂移检测测试；Profile 内容哈希检测沿用 rc.8 已有实现。
+
+
 ## v1.0.0-rc.8
 
 - 修复 checkout 绝对路径包含 `build` 时错误过滤共享 Skills 和项目 scripts 的扫描缺陷。

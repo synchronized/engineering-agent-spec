@@ -48,6 +48,13 @@ def _git(project: Path, *args: str) -> str | None:
         return None
 
 
+def _git_status_state(status_porcelain: str | None) -> str:
+    """Distinguish a clean worktree from an unavailable Git status."""
+    if status_porcelain is None:
+        return "unknown"
+    return "clean" if status_porcelain == "" else "dirty"
+
+
 def _frontmatter(path: Path) -> dict[str, str]:
     try:
         text = path.read_text(encoding="utf-8")
@@ -150,15 +157,21 @@ def analyze_project(project: Path) -> dict[str, Any]:
     if _git(project, "rev-parse", "--is-inside-work-tree") != "true":
         warnings.append("项目目录不是 Git 工作树，无法记录分支和提交基线。")
 
+    git_branch = _git(project, "branch", "--show-current")
+    git_commit = _git(project, "rev-parse", "HEAD")
+    git_status_porcelain = _git(project, "status", "--porcelain")
+    git_status = _git_status_state(git_status_porcelain)
+
     return {
         "schema_version": 1,
         "project": {
             "path": str(project),
             "id_candidate": re.sub(r"[^a-z0-9-]+", "-", project.name.lower()).strip("-") or "project",
             "name_candidate": project.name,
-            "git_branch": _git(project, "branch", "--show-current"),
-            "git_commit": _git(project, "rev-parse", "HEAD"),
-            "git_status_porcelain": _git(project, "status", "--porcelain"),
+            "git_branch": git_branch,
+            "git_commit": git_commit,
+            "git_status_porcelain": git_status_porcelain,
+            "git_status": git_status,
         },
         "inventory": {
             "root_entries": root_entries,
@@ -215,11 +228,15 @@ def analyze_shared_source(source: Path) -> dict[str, Any]:
         })
     if not skills:
         raise ValueError("共享源码 skills/ 下没有 SKILL.md")
+    git_commit = _git(source, "rev-parse", "HEAD")
+    git_status_porcelain = _git(source, "status", "--porcelain")
+    git_status = _git_status_state(git_status_porcelain)
     return {
         "source_path": str(source),
         "release": version_file.read_text(encoding="utf-8").strip(),
-        "git_commit": _git(source, "rev-parse", "HEAD"),
-        "git_status_porcelain": _git(source, "status", "--porcelain"),
+        "git_commit": git_commit,
+        "git_status_porcelain": git_status_porcelain,
+        "git_status": git_status,
         "core": {"path": "core/AGENTS.md", "sha256": _sha(core)},
         "skills": skills,
         "warnings": [
@@ -231,13 +248,18 @@ def analyze_shared_source(source: Path) -> dict[str, Any]:
 def render_analysis_markdown(report: dict[str, Any]) -> str:
     project = report["project"]
     inv = report["inventory"]
+    git_status_label = {
+        "clean": "干净",
+        "dirty": "存在未提交修改",
+        "unknown": "未知（无法确认 Git 状态）",
+    }.get(project.get("git_status", "unknown"), "未知（无法确认 Git 状态）")
     lines = [
         "# 项目 Agent 规范迁移分析报告", "",
         f"- 项目：{project['name_candidate']} (`{project['id_candidate']}`)",
         f"- 路径：`{project['path']}`",
         f"- Git 分支：`{project.get('git_branch') or '未知'}`",
         f"- Git Commit：`{project.get('git_commit') or '未知'}`",
-        f"- 工作区：{'存在未提交修改' if project.get('git_status_porcelain') else '干净或不可用'}", "",
+        f"- 工作区：{git_status_label}", "",
         "## 扫描摘要", "",
         f"- Agent 指令入口：{len(inv['agent_instructions'])}",
         f"- Skill：{len(inv['skills'])}",
@@ -326,10 +348,16 @@ def create_migration_draft(project: Path, output: Path, report: dict[str, Any], 
         ]
     migration_markdown = render_analysis_markdown(report)
     if shared_source is not None:
+        shared_git_status_label = {
+            "clean": "干净",
+            "dirty": "存在未提交修改",
+            "unknown": "未知（无法确认 Git 状态）",
+        }.get(shared_source.get("git_status", "unknown"), "未知（无法确认 Git 状态）")
         migration_markdown += (
             "\n\n## 共享规范源码\n\n"
             f"- Release：`{shared_source['release']}`\n"
             f"- Commit：`{shared_source.get('git_commit') or '未知（非 Git 工作树或无法读取）'}`\n"
+            f"- 工作区：{shared_git_status_label}\n"
             f"- 共享 Skill：{len(shared_source['skills'])}\n"
             f"- 名称匹配候选：{len(shared_source['project_skill_name_matches'])}\n"
             "\n名称匹配仅为候选，不代表内容或职责等价。\n"
