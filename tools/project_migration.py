@@ -150,15 +150,25 @@ def analyze_project(project: Path) -> dict[str, Any]:
     if _git(project, "rev-parse", "--is-inside-work-tree") != "true":
         warnings.append("项目目录不是 Git 工作树，无法记录分支和提交基线。")
 
+    git_branch = _git(project, "branch", "--show-current")
+    git_commit = _git(project, "rev-parse", "HEAD")
+    git_status_porcelain = _git(project, "status", "--porcelain")
+    git_status = (
+        "unknown"
+        if git_branch is None or git_commit is None or git_status_porcelain is None
+        else "clean" if git_status_porcelain == "" else "dirty"
+    )
+
     return {
         "schema_version": 1,
         "project": {
             "path": str(project),
             "id_candidate": re.sub(r"[^a-z0-9-]+", "-", project.name.lower()).strip("-") or "project",
             "name_candidate": project.name,
-            "git_branch": _git(project, "branch", "--show-current"),
-            "git_commit": _git(project, "rev-parse", "HEAD"),
-            "git_status_porcelain": _git(project, "status", "--porcelain"),
+            "git_branch": git_branch,
+            "git_commit": git_commit,
+            "git_status_porcelain": git_status_porcelain,
+            "git_status": git_status,
         },
         "inventory": {
             "root_entries": root_entries,
@@ -215,11 +225,19 @@ def analyze_shared_source(source: Path) -> dict[str, Any]:
         })
     if not skills:
         raise ValueError("共享源码 skills/ 下没有 SKILL.md")
+    git_commit = _git(source, "rev-parse", "HEAD")
+    git_status_porcelain = _git(source, "status", "--porcelain")
+    git_status = (
+        "unknown"
+        if git_commit is None or git_status_porcelain is None
+        else "clean" if git_status_porcelain == "" else "dirty"
+    )
     return {
         "source_path": str(source),
         "release": version_file.read_text(encoding="utf-8").strip(),
-        "git_commit": _git(source, "rev-parse", "HEAD"),
-        "git_status_porcelain": _git(source, "status", "--porcelain"),
+        "git_commit": git_commit,
+        "git_status_porcelain": git_status_porcelain,
+        "git_status": git_status,
         "core": {"path": "core/AGENTS.md", "sha256": _sha(core)},
         "skills": skills,
         "warnings": [
@@ -237,7 +255,7 @@ def render_analysis_markdown(report: dict[str, Any]) -> str:
         f"- 路径：`{project['path']}`",
         f"- Git 分支：`{project.get('git_branch') or '未知'}`",
         f"- Git Commit：`{project.get('git_commit') or '未知'}`",
-        f"- 工作区：{'存在未提交修改' if project.get('git_status_porcelain') else '干净或不可用'}", "",
+        f"- 工作区：{{'clean': '干净', 'dirty': '存在未提交修改', 'unknown': '未知（无法确认 Git 状态）'}.get(project.get('git_status', 'unknown'), '未知（无法确认 Git 状态）')}", "",
         "## 扫描摘要", "",
         f"- Agent 指令入口：{len(inv['agent_instructions'])}",
         f"- Skill：{len(inv['skills'])}",
