@@ -1,52 +1,75 @@
 # Engineering Agent Specification
 
-- 版本：v1.0.0-rc.5
-- 状态：同步工具原型（Release Candidate）
+- 版本：v1.0.0-rc.7
+- 状态：源码迁移模式候选版（Release Candidate）
 - 许可证：MIT
-- 共享仓库建议：`synchronized/engineering-agent-spec`
+- 仓库：`synchronized/engineering-agent-spec`
 
 ## 本版本内容
 
 1. 通用 Agent Core 和 11 个共享 Skills。
-2. CAORS Project Profile、Workflow 和项目 Adapter 示例。
-3. Project Manifest、Lock Schema 和项目模板。
-4. Python 标准库同步 CLI：`tools/agent_spec.py`。
-5. 自动化测试：`tests/test_agent_spec.py`（12 个用例）。
+2. Project Profile、Project Workflow 和 Adapter 机制。
+3. Python CLI：`tools/agent_spec.py`。
+4. 直接扫描项目和共享仓库源码的 `analyze`、`migrate` 命令。
+5. Bundle 打包、检查、差异预览、更新和验证命令。
+6. 自动化测试：`tests/`。
 
-## 快速开始
+## 常用命令
 
 ```sh
-# 运行工具测试
+# 运行测试
 python -m unittest discover -s tests -v
 
-# 生成共享规范 ZIP
+# 直接扫描项目，不修改项目，也不需要 Bundle
+python tools/agent_spec.py analyze \
+  --project ../caors-core \
+  --format json \
+  --output ../caors-analysis.json
+
+# 直接读取共享仓库源码，生成迁移草案，不需要 Bundle
+python tools/agent_spec.py migrate \
+  --project ../caors-core \
+  --source . \
+  --project-id caors \
+  --output ../caors-migration-draft
+
+# 从共享仓库源码生成正式发行 Bundle
 python tools/agent_spec.py package
-# 输出 dist/engineering-agent-spec-v1.0.0-rc.5.zip 及 .sha256 摘要
 
-# 初始化项目适配目录（先预览）
+# 初始化一个全新项目的适配目录（先预览）
 python tools/agent_spec.py init --project ../my-project
-
-# 确认后创建模板
 python tools/agent_spec.py init --project ../my-project --apply
 
-# 编辑 .agent-spec/manifest.json、project-profile.md 和 project-workflow.md
-# 再使用可信 SHA-256 预览和安装
-python tools/agent_spec.py update --project ../my-project --bundle dist/engineering-agent-spec-v1.0.0-rc.5.zip --sha256 <sha256>
-python tools/agent_spec.py update --project ../my-project --bundle dist/engineering-agent-spec-v1.0.0-rc.5.zip --sha256 <sha256> --apply
+# 使用固定 Bundle 安装或升级（先预览）
+python tools/agent_spec.py update \
+  --project ../my-project \
+  --bundle dist/engineering-agent-spec-v1.0.0-rc.7.zip \
+  --sha256 <trusted-sha256>
+
+# 明确授权后执行写入
+python tools/agent_spec.py update \
+  --project ../my-project \
+  --bundle dist/engineering-agent-spec-v1.0.0-rc.7.zip \
+  --sha256 <trusted-sha256> \
+  --apply
 
 python tools/agent_spec.py check --project ../my-project
 python tools/agent_spec.py verify --project ../my-project
 ```
 
-`update` 默认只预览。实际写入必须同时提供可信 `--sha256` 和 `--apply`。
+## Development Mode 与 Release Mode
+
+- **Development Mode**：`analyze` 和 `migrate` 直接读取本地项目与共享仓库工作树，适合开发、调查和迁移草案生成。允许读取尚未提交的源码修改，并在报告中记录 Git commit 与工作区状态。
+- **Release Mode**：`package` 生成固定版本 Bundle；`diff`、`update` 使用 Bundle 完成可复现的安装和升级。正式写入要求可信 SHA-256 和 `--apply`。
+
+迁移草案必须输出到项目目录之外的空目录，不会覆盖或删除原项目文件。Skill 名称匹配仅是候选分类，不代表内容或职责等价。
 
 ## 当前限制
 
-- 当前为本地 ZIP 安装原型，不负责从 GitHub 自动下载。
-- SHA-256 用于完整性校验，不是数字签名；必须从可信发布渠道取得摘要。
-- Profile、Workflow 和 Adapter 内容纳入 lock 输入哈希检查。
-- 同步具备异常回滚、遗留事务恢复和项目级互斥锁，但不声称对整个多文件树具有文件系统级原子性。
-- 进程被强制终止可能留下 `.sync.lock`，需确认无活动同步进程后人工清理。
-- Cursor / Codex 客户端发现和调用尚未实测。
-- CAORS 示例 Profile/Adapter 仍需在真实 CAORS 仓库验证。
-- 尚未创建 GitHub 共享仓库或向任何项目执行同步。
+- `analyze` 和 `migrate` 不从 GitHub 自动下载源码；调用者需要提供本地工作树路径。
+- SHA-256 用于完整性校验，不是数字签名；摘要必须通过可信渠道取得。
+- 项目扫描只提供文件和结构线索，不判断架构事实是否有效。
+- Profile、Workflow 和 Adapter 必须由 Agent 阅读源码和项目指南后补全，并经用户确认重要决策。
+- 迁移草案不会覆盖、移动或删除旧 AGENTS.md、Skill 和专业指南。
+- 正式安装使用固定 Bundle；不建议将可变 `main` 工作树直接用于正式项目升级。
+- Cursor / Codex 客户端发现和调用尚未完成端到端验收。

@@ -5,12 +5,14 @@ import io
 import json
 from pathlib import Path
 import tempfile
+import sys
 import unittest
 import zipfile
 from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[1]
 CLI = ROOT / "tools/agent_spec.py"
+sys.path.insert(0, str(ROOT / "tools"))
 _SPEC = importlib.util.spec_from_file_location("agent_spec_cli", CLI)
 agent_spec = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(agent_spec)

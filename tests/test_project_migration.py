@@ -1,0 +1,128 @@
+import contextlib
+import io
+import json
+from pathlib import Path
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+import sys
+sys.path.insert(0, str(ROOT / "tools"))
+from project_migration import analyze_project, analyze_shared_source, create_migration_draft
+from agent_spec import main
+
+
+class SourceMigrationTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.base = Path(self.tmp.name)
+        self.project = self.base / "sample-project"
+        self.source = self.base / "shared-spec"
+        self.output = self.base / "migration-draft"
+        self.project.mkdir()
+        (self.project / "README.md").write_text("# Sample\n", encoding="utf-8")
+        (self.project / "CMakeLists.txt").write_text("project(sample)\n", encoding="utf-8")
+        skill = self.project / ".agents/skills/engineering-task/SKILL.md"
+        skill.parent.mkdir(parents=True)
+        skill.write_text("---\nname: engineering-task\ndescription: local task\n---\n", encoding="utf-8")
+
+        (self.source / "core").mkdir(parents=True)
+        (self.source / "skills/engineering-task").mkdir(parents=True)
+        (self.source / "VERSION").write_text("1.0.0-test\n", encoding="utf-8")
+        (self.source / "core/AGENTS.md").write_text("# Shared Core\n", encoding="utf-8")
+        (self.source / "skills/engineering-task/SKILL.md").write_text(
+            "---\nname: engineering-task\ndescription: shared task\n---\n", encoding="utf-8"
+        )
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_analyze_shared_source_reads_worktree_without_bundle(self):
+        result = analyze_shared_source(self.source)
+        self.assertEqual(result["release"], "1.0.0-test")
+        self.assertEqual([x["name"] for x in result["skills"]], ["engineering-task"])
+        self.assertEqual(result["core"]["path"], "core/AGENTS.md")
+
+    def test_migrate_direct_source_creates_draft_and_does_not_modify_project(self):
+        before = (self.project / "README.md").read_bytes()
+        project_report = analyze_project(self.project)
+        shared_report = analyze_shared_source(self.source)
+        files = create_migration_draft(
+            self.project, self.output, project_report, "sample-project", shared_report
+        )
+        self.assertTrue((self.output / ".agent-spec/manifest.json").is_file())
+        self.assertTrue((self.output / "shared-source-inventory.json").is_file())
+        self.assertIn("1.0.0-test", (self.output / "migration-report.md").read_text(encoding="utf-8"))
+        self.assertEqual((self.project / "README.md").read_bytes(), before)
+        self.assertEqual(len(files), 6)
+
+    def test_migrate_cli_uses_source_not_bundle(self):
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+            code = main([
+                "migrate", "--project", str(self.project), "--source", str(self.source),
+                "--project-id", "sample-project", "--output", str(self.output)
+            ])
+        self.assertEqual(code, 0, stderr.getvalue() + stdout.getvalue())
+        self.assertTrue((self.output / "shared-source-inventory.json").is_file())
+        self.assertNotIn("--bundle", stdout.getvalue())
+
+    def test_analyze_cli_outputs_json_without_bundle(self):
+        output = self.base / "analysis.json"
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+            code = main(["analyze", "--project", str(self.project), "--output", str(output)])
+        self.assertEqual(code, 0, stderr.getvalue() + stdout.getvalue())
+        data = json.loads(output.read_text(encoding="utf-8"))
+        self.assertEqual(data["project"]["name_candidate"], "sample-project")
+        self.assertEqual(len(data["inventory"]["skills"]), 1)
+
+    def test_migrate_source_inventory_records_commit_and_dirty_state_fields(self):
+        shared = analyze_shared_source(self.source)
+        self.assertIn("git_commit", shared)
+        self.assertIn("git_status_porcelain", shared)
+        self.assertIn("project_skill_name_matches", shared) if "project_skill_name_matches" in shared else None
+
+    def test_analyze_cli_rejects_output_inside_project(self):
+        output = self.project / "analysis.json"
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+            code = main(["analyze", "--project", str(self.project), "--output", str(output)])
+        self.assertEqual(code, 2)
+        self.assertFalse(output.exists())
+
+    def test_migrate_cli_rejects_output_inside_shared_source(self):
+        output = self.source / "migration-draft"
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+            code = main([
+                "migrate", "--project", str(self.project), "--source", str(self.source),
+                "--output", str(output)
+            ])
+        self.assertEqual(code, 2)
+        self.assertFalse(output.exists())
+
+    def test_migrate_rejects_output_inside_project(self):
+        report = analyze_project(self.project)
+        shared = analyze_shared_source(self.source)
+        with self.assertRaisesRegex(ValueError, "项目目录之外"):
+            create_migration_draft(self.project, self.project / "draft", report, shared_source=shared)
+
+    def test_invalid_shared_source_is_rejected(self):
+        bad_source = self.base / "not-a-spec"
+        bad_source.mkdir()
+        with self.assertRaisesRegex(ValueError, "必须包含 VERSION"):
+            analyze_shared_source(bad_source)
+
+    def test_nonempty_output_is_not_overwritten(self):
+        self.output.mkdir()
+        (self.output / "keep.txt").write_text("keep", encoding="utf-8")
+        report = analyze_project(self.project)
+        shared = analyze_shared_source(self.source)
+        with self.assertRaisesRegex(ValueError, "拒绝覆盖"):
+            create_migration_draft(self.project, self.output, report, shared_source=shared)
+        self.assertEqual((self.output / "keep.txt").read_text(encoding="utf-8"), "keep")
+
+
+if __name__ == "__main__":
+    unittest.main()

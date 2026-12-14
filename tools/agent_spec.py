@@ -20,6 +20,11 @@ import tempfile
 import zipfile
 from contextlib import contextmanager
 
+from project_migration import (
+    analyze_project, analyze_shared_source, create_migration_draft,
+    render_analysis_markdown,
+)
+
 TOOL_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_SOURCE = TOOL_ROOT
 MANIFEST_REL = ".agent-spec/manifest.json"
@@ -659,9 +664,78 @@ def cmd_verify(args) -> int:
     return 0
 
 
+
+def cmd_analyze(args) -> int:
+    project = Path(args.project).resolve()
+    try:
+        report = analyze_project(project)
+    except ValueError as e:
+        raise SpecError(str(e)) from e
+    if args.format == "markdown":
+        output = render_analysis_markdown(report)
+    else:
+        output = json.dumps(report, ensure_ascii=False, indent=2) + "\n"
+    if args.output:
+        target = Path(args.output).resolve()
+        try:
+            target.relative_to(project)
+        except ValueError:
+            pass
+        else:
+            raise SpecError("分析报告输出必须位于项目目录之外，保持扫描只读")
+        if target.exists():
+            raise SpecError(f"输出文件已存在，拒绝覆盖：{target}")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(output, encoding="utf-8", newline="\n")
+        print(f"分析报告已生成：{target}")
+    else:
+        print(output, end="")
+    return 0
+
+
+def cmd_migrate(args) -> int:
+    project = Path(args.project).resolve()
+    source = Path(args.source).resolve()
+    output = Path(args.output).resolve()
+    try:
+        output.relative_to(source)
+    except ValueError:
+        pass
+    else:
+        raise SpecError("迁移草案输出不能位于共享规范源码目录内")
+    try:
+        project_report = analyze_project(project)
+        shared_report = analyze_shared_source(source)
+        generated = create_migration_draft(
+            project, output, project_report, args.project_id, shared_report
+        )
+    except ValueError as e:
+        raise SpecError(str(e)) from e
+    print(f"迁移草案已生成：{output}")
+    print(f"共享规范：{shared_report['release']}；Skill：{len(shared_report['skills'])}")
+    print(f"项目 Skill：{len(project_report['inventory']['skills'])}")
+    print("生成文件：")
+    for path in generated:
+        print(f"  - {path.relative_to(output).as_posix()}")
+    print("注意：这是待审查草案，不会修改项目原文件，也不会自动认定规则等价。")
+    return 0
+
 def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="Engineering Agent Specification 管理工具")
     sub = p.add_subparsers(dest="command", required=True)
+
+    q = sub.add_parser("analyze", help="只读扫描已有项目的 Agent 规范和工程入口")
+    q.add_argument("--project", required=True)
+    q.add_argument("--format", choices=("json", "markdown"), default="json")
+    q.add_argument("--output")
+    q.set_defaults(func=cmd_analyze)
+
+    q = sub.add_parser("migrate", help="直接读取项目和共享仓库源码，生成迁移草案")
+    q.add_argument("--project", required=True)
+    q.add_argument("--source", default=str(TOOL_ROOT), help="共享规范仓库源码目录")
+    q.add_argument("--project-id")
+    q.add_argument("--output", required=True)
+    q.set_defaults(func=cmd_migrate)
 
     q = sub.add_parser("init", help="初始化项目适配目录")
     q.add_argument("--project", required=True)
