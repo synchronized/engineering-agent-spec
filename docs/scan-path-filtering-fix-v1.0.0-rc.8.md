@@ -4,7 +4,7 @@
 
 在 Windows PowerShell 中从以下目录运行迁移命令：
 
-`D:\\sunday\\workspace\\build\\github\\synchronized\\gneiss\\engineering-agent-spec`
+`D:\sunday\workspace\build\github\synchronized\gneiss\engineering-agent-spec`
 
 并传入 `--source .`，工具报错：
 
