@@ -8,7 +8,10 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 import sys
 sys.path.insert(0, str(ROOT / "tools"))
-from project_migration import analyze_project, analyze_shared_source, create_migration_draft
+from project_migration import (
+    _git_status_state, analyze_project, analyze_shared_source,
+    create_migration_draft, render_analysis_markdown,
+)
 from agent_spec import main
 
 
@@ -144,6 +147,25 @@ class SourceMigrationTests(unittest.TestCase):
         (nested_project / "scripts/check.py").write_text("print('ok')\n", encoding="utf-8")
         result = analyze_project(nested_project)
         self.assertEqual(result["inventory"]["scripts"], ["scripts/check.py"])
+
+
+    def test_git_worktree_status_distinguishes_clean_dirty_and_unknown(self):
+        self.assertEqual(_git_status_state(""), "clean")
+        self.assertEqual(_git_status_state(" M README.md"), "dirty")
+        self.assertEqual(_git_status_state(None), "unknown")
+
+    def test_non_git_project_report_does_not_claim_clean_worktree(self):
+        report = analyze_project(self.project)
+        self.assertEqual(report["project"]["git_status"], "unknown")
+        markdown = render_analysis_markdown(report)
+        self.assertIn("未知（无法确认 Git 状态）", markdown)
+
+    def test_migration_report_records_shared_source_worktree_state(self):
+        shared = analyze_shared_source(self.source)
+        report = analyze_project(self.project)
+        create_migration_draft(self.project, self.output, report, "sample-project", shared)
+        markdown = (self.output / "migration-report.md").read_text(encoding="utf-8")
+        self.assertIn("- 工作区：未知（无法确认 Git 状态）", markdown)
 
 
 if __name__ == "__main__":
