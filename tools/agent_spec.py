@@ -515,10 +515,14 @@ def cmd_package(args) -> int:
     out = Path(args.output).resolve() if args.output else source / "dist" / f"engineering-agent-spec-v{version}.zip"
     out.parent.mkdir(parents=True, exist_ok=True)
     tmp = out.with_suffix(out.suffix + ".tmp")
-    with zipfile.ZipFile(tmp, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+    files["release-manifest.json"] = canonical_json(release_manifest)
+    with zipfile.ZipFile(tmp, "w") as zf:
         for rel, data in sorted(files.items()):
-            zf.writestr(rel, data)
-        zf.writestr("release-manifest.json", canonical_json(release_manifest))
+            # ZipInfo 默认使用 ZIP 纪元，避免引入打包时刻和宿主平台差异。
+            entry = zipfile.ZipInfo(rel)
+            entry.create_system = 3
+            entry.external_attr = 0o100644 << 16
+            zf.writestr(entry, data, compress_type=zipfile.ZIP_DEFLATED)
     os.replace(tmp, out)
     digest = sha256_file(out)
     sidecar = out.with_suffix(out.suffix + ".sha256")

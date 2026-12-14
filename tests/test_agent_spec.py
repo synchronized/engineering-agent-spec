@@ -58,6 +58,17 @@ class AgentSpecTests(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
+    def test_repeatable_bundle(self):
+        other = self.base / "repeat.zip"
+        result = run("package", "--source", ROOT, "--output", other)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(other.read_bytes(), self.bundle.read_bytes())
+        with zipfile.ZipFile(other) as archive:
+            for entry in archive.infolist():
+                self.assertEqual(entry.date_time, (1980, 1, 1, 0, 0, 0))
+                self.assertEqual(entry.create_system, 3)
+                self.assertEqual(entry.external_attr >> 16, 0o100644)
+
     def test_diff_is_read_only_before_and_after_install(self):
         args = ("--project", self.project, "--bundle", self.bundle, "--sha256", self.digest)
 
