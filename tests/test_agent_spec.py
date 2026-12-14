@@ -214,7 +214,7 @@ class AgentSpecTests(unittest.TestCase):
         self.assertTrue(shared_files)
         for path in shared_files:
             text = path.read_text(encoding="utf-8")
-            self.assertNotRegex(text, r"适合\\s+当前项目", str(path))
+            self.assertNotRegex(text, r"适合\s+当前项目", str(path))
 
 
 if __name__ == "__main__":
