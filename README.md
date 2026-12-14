@@ -1,6 +1,6 @@
 # Engineering Agent Specification
 
-- 版本：v1.0.0-rc.9
+- 版本：v1.0.0-rc.10
 - 状态：源码迁移模式候选版（Release Candidate）
 - 许可证：MIT
 - 仓库：`synchronized/engineering-agent-spec`
@@ -43,13 +43,13 @@ python tools/agent_spec.py init --project ../my-project --apply
 # 使用固定 Bundle 安装或升级（先预览）
 python tools/agent_spec.py update \
   --project ../my-project \
-  --bundle dist/engineering-agent-spec-v1.0.0-rc.9.zip \
+  --bundle dist/engineering-agent-spec-v1.0.0-rc.10.zip \
   --sha256 <trusted-sha256>
 
 # 明确授权后执行写入
 python tools/agent_spec.py update \
   --project ../my-project \
-  --bundle dist/engineering-agent-spec-v1.0.0-rc.9.zip \
+  --bundle dist/engineering-agent-spec-v1.0.0-rc.10.zip \
   --sha256 <trusted-sha256> \
   --apply
 
@@ -75,6 +75,12 @@ python tools/agent_spec.py verify --project ../my-project
 - 修复 Agent Core 和共享 Skills 中残留的“适合 当前项目”占位表达，统一为自然的通用表述。
 - 项目与共享源码扫描报告将 Git 工作区状态明确区分为 clean、dirty、unknown，不再把无法读取 Git 状态误报为干净。
 - 确认并加强 Project Manifest、Profile、Workflow 和 Adapter 输入内容的漂移回归测试；Profile 内容哈希检测已在 rc.8 实现，本版补充 Workflow 与 Adapter 覆盖。
+
+## rc.10 更新
+
+- 按交付阶段与实际影响选择验证范围，复用有效证据并避免重复触发 CI。发布验收仍需核对冻结提交。
+- 修复 `diff` 读取未定义参数导致预览失败的问题，补充[已有项目首次接入步骤](docs/source-based-migration.md)。
+- 固定 Bundle 中各文件的时间与平台标记。同一提交、相同输入字节和压缩环境下重复打包可得到相同 SHA-256。
 
 ## 当前限制
 

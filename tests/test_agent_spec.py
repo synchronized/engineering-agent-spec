@@ -58,6 +58,43 @@ class AgentSpecTests(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
+    def test_repeatable_bundle(self):
+        other = self.base / "repeat.zip"
+        result = run("package", "--source", ROOT, "--output", other)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(other.read_bytes(), self.bundle.read_bytes())
+        with zipfile.ZipFile(other) as archive:
+            for entry in archive.infolist():
+                self.assertEqual(entry.date_time, (1980, 1, 1, 0, 0, 0))
+                self.assertEqual(entry.create_system, 3)
+                self.assertEqual(entry.external_attr >> 16, 0o100644)
+
+    def test_diff_is_read_only_before_and_after_install(self):
+        args = ("--project", self.project, "--bundle", self.bundle, "--sha256", self.digest)
+
+        def snapshot():
+            return {p.relative_to(self.project): p.read_bytes()
+                    for p in self.project.rglob("*") if p.is_file()}
+
+        before = snapshot()
+        preview = run("diff", *args)
+        self.assertEqual(preview.returncode, 0, preview.stderr)
+        self.assertIn("+ AGENTS.md", preview.stdout)
+        self.assertEqual(snapshot(), before)
+        self.assertEqual(run("update", *args, "--apply").returncode, 0)
+        installed = snapshot()
+        preview = run("diff", *args)
+        self.assertEqual(preview.returncode, 0, preview.stderr)
+        self.assertIn("新增：0；更新：0；删除：0", preview.stdout)
+        self.assertEqual(snapshot(), installed)
+        self.assertNotIn(".agent-spec/lock.json", preview.stdout)
+
+        # 切换来源时所有托管文件相同，仍应报告锁文件变化。
+        changed = run("diff", *args, "--source", "mirror/agent-spec")
+        self.assertEqual(changed.returncode, 0, changed.stderr)
+        self.assertIn("锁文件更新：.agent-spec/lock.json", changed.stdout)
+        self.assertEqual(snapshot(), installed)
+
     def test_preview_does_not_write(self):
         r = run("update", "--project", self.project, "--bundle", self.bundle, "--sha256", self.digest)
         self.assertEqual(r.returncode, 0, r.stderr + r.stdout)

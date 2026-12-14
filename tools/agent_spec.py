@@ -515,10 +515,14 @@ def cmd_package(args) -> int:
     out = Path(args.output).resolve() if args.output else source / "dist" / f"engineering-agent-spec-v{version}.zip"
     out.parent.mkdir(parents=True, exist_ok=True)
     tmp = out.with_suffix(out.suffix + ".tmp")
-    with zipfile.ZipFile(tmp, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+    files["release-manifest.json"] = canonical_json(release_manifest)
+    with zipfile.ZipFile(tmp, "w") as zf:
         for rel, data in sorted(files.items()):
-            zf.writestr(rel, data)
-        zf.writestr("release-manifest.json", canonical_json(release_manifest))
+            # ZipInfo 默认使用 ZIP 纪元，避免引入打包时刻和宿主平台差异。
+            entry = zipfile.ZipInfo(rel)
+            entry.create_system = 3
+            entry.external_attr = 0o100644 << 16
+            zf.writestr(entry, data, compress_type=zipfile.ZIP_DEFLATED)
     os.replace(tmp, out)
     digest = sha256_file(out)
     sidecar = out.with_suffix(out.suffix + ".sha256")
@@ -587,6 +591,10 @@ def prepare_update(args):
     print(f"目标 Release：{release_manifest['release']}")
     print(f"项目：{manifest['project_id']}；Profile：{manifest['profile_version']}")
     print(f"新增：{len(additions)}；更新：{len(changes)}；删除：{len(deletes)}")
+    if lock is None:
+        print(f"锁文件新增：{LOCK_REL}")
+    elif lock != new_lock:
+        print(f"锁文件更新：{LOCK_REL}（{lock['agent_spec']['release']} → {release_manifest['release']}）")
     for rel in additions:
         print("  + " + rel)
     for rel in changes:
@@ -757,6 +765,8 @@ def parser() -> argparse.ArgumentParser:
             q.add_argument("--source", default="synchronized/engineering-agent-spec")
             if command == "update":
                 q.add_argument("--apply", action="store_true")
+            else:
+                q.set_defaults(apply=False)
         q.set_defaults(func=func)
 
     q = sub.add_parser("render", help="生成 AGENTS.md 预览")
