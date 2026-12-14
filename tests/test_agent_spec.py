@@ -58,6 +58,25 @@ class AgentSpecTests(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
+    def test_diff_is_read_only_before_and_after_install(self):
+        args = ("--project", self.project, "--bundle", self.bundle, "--sha256", self.digest)
+
+        def snapshot():
+            return {p.relative_to(self.project): p.read_bytes()
+                    for p in self.project.rglob("*") if p.is_file()}
+
+        before = snapshot()
+        preview = run("diff", *args)
+        self.assertEqual(preview.returncode, 0, preview.stderr)
+        self.assertIn("+ AGENTS.md", preview.stdout)
+        self.assertEqual(snapshot(), before)
+        self.assertEqual(run("update", *args, "--apply").returncode, 0)
+        installed = snapshot()
+        preview = run("diff", *args)
+        self.assertEqual(preview.returncode, 0, preview.stderr)
+        self.assertIn("新增：0；更新：0；删除：0", preview.stdout)
+        self.assertEqual(snapshot(), installed)
+
     def test_preview_does_not_write(self):
         r = run("update", "--project", self.project, "--bundle", self.bundle, "--sha256", self.digest)
         self.assertEqual(r.returncode, 0, r.stderr + r.stdout)

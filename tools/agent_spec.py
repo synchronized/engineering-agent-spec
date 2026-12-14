@@ -757,6 +757,8 @@ def parser() -> argparse.ArgumentParser:
             q.add_argument("--source", default="synchronized/engineering-agent-spec")
             if command == "update":
                 q.add_argument("--apply", action="store_true")
+            else:
+                q.set_defaults(apply=False)
         q.set_defaults(func=func)
 
     q = sub.add_parser("render", help="生成 AGENTS.md 预览")
