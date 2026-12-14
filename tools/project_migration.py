@@ -114,7 +114,9 @@ def analyze_project(project: Path) -> dict[str, Any]:
         scripts = sorted(
             p.relative_to(project).as_posix()
             for p in scripts_root.rglob("*")
-            if p.is_file() and not any(part in EXCLUDED_DIRS for part in p.parts)
+            if p.is_file() and not any(
+                part in EXCLUDED_DIRS for part in p.relative_to(scripts_root).parts[:-1]
+            )
         )[:300]
 
     agents = []
@@ -192,7 +194,10 @@ def analyze_shared_source(source: Path) -> dict[str, Any]:
     skills = []
     seen = set()
     for skill_file in sorted(skills_root.rglob("SKILL.md")):
-        if any(part in EXCLUDED_DIRS for part in skill_file.parts):
+        # Filter only directories below skills_root. Absolute checkout ancestors
+        # (for example D:/workspace/build/...) must never hide valid Skills.
+        relative_parts = skill_file.relative_to(skills_root).parts
+        if any(part in EXCLUDED_DIRS for part in relative_parts[:-1]):
             continue
         if skill_file.is_symlink():
             raise ValueError(f"共享 Skill 不允许使用符号链接：{skill_file}")
