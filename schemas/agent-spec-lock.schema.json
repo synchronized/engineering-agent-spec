@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://engineering-agent-spec.invalid/schemas/agent-spec-lock.schema.json",
+  "title": "Engineering Agent Specification Lock",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "agent_spec",
+    "project",
+    "inputs",
+    "files"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "agent_spec": {
+      "type": "object",
+      "required": [
+        "release",
+        "source",
+        "bundle_sha256",
+        "files_sha256"
+      ],
+      "properties": {
+        "release": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "commit": {
+          "type": "string"
+        },
+        "bundle_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "files_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "project": {
+      "type": "object",
+      "required": [
+        "id",
+        "profile_version"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "profile_version": {
+          "type": "string"
+        },
+        "workflow_version": {
+          "type": "string"
+        },
+        "adapters": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "files": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      }
+    },
+    "inputs": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      }
+    }
+  },
+  "additionalProperties": false
+}

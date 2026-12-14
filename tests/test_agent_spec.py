@@ -1,0 +1,185 @@
+import hashlib
+import contextlib
+import importlib.util
+import io
+import json
+from pathlib import Path
+import tempfile
+import unittest
+import zipfile
+from types import SimpleNamespace
+
+ROOT = Path(__file__).resolve().parents[1]
+CLI = ROOT / "tools/agent_spec.py"
+_SPEC = importlib.util.spec_from_file_location("agent_spec_cli", CLI)
+agent_spec = importlib.util.module_from_spec(_SPEC)
+_SPEC.loader.exec_module(agent_spec)
+
+
+def run(*args):
+    stdout, stderr = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+        code = agent_spec.main([str(arg) for arg in args])
+    return SimpleNamespace(returncode=code, stdout=stdout.getvalue(), stderr=stderr.getvalue())
+
+
+class AgentSpecTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.bundle_tmp = tempfile.TemporaryDirectory()
+        cls.bundle = Path(cls.bundle_tmp.name) / "bundle.zip"
+        r = run("package", "--source", ROOT, "--output", cls.bundle)
+        if r.returncode != 0:
+            raise AssertionError(r.stderr + r.stdout)
+        cls.digest = hashlib.sha256(cls.bundle.read_bytes()).hexdigest()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.bundle_tmp.cleanup()
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.base = Path(self.tmp.name)
+        self.project = self.base / "project"
+        self.project.mkdir()
+        r = run("init", "--project", self.project, "--apply")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        manifest = {
+            "schema_version": 1, "project_id": "fixture",
+            "profile_version": "0.1.0", "workflow_version": "0.1.0",
+            "adapters": []
+        }
+        (self.project / ".agent-spec/manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+        (self.project / ".agent-spec/project-profile.md").write_text("# Fixture\n", encoding="utf-8")
+        (self.project / ".agent-spec/project-workflow.md").write_text("# Workflow\n", encoding="utf-8")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_preview_does_not_write(self):
+        r = run("update", "--project", self.project, "--bundle", self.bundle, "--sha256", self.digest)
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertFalse((self.project / "AGENTS.md").exists())
+        self.assertFalse((self.project / ".agent-spec/lock.json").exists())
+
+    def test_install_check_verify_and_idempotent(self):
+        r = run("update", "--project", self.project, "--bundle", self.bundle,
+                "--sha256", self.digest, "--apply")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertTrue((self.project / "AGENTS.md").read_text(encoding="utf-8").startswith("<!-- GENERATED FILE"))
+        self.assertEqual(run("check", "--project", self.project).returncode, 0)
+        self.assertEqual(run("verify", "--project", self.project).returncode, 0)
+        r = run("update", "--project", self.project, "--bundle", self.bundle,
+                "--sha256", self.digest, "--apply")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertIn("新增：0；更新：0；删除：0", r.stdout)
+
+    def test_drift_blocks_update(self):
+        r = run("update", "--project", self.project, "--bundle", self.bundle,
+                "--sha256", self.digest, "--apply")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        skill = next((self.project / ".agents/skills").glob("*/SKILL.md"))
+        skill.write_text(skill.read_text(encoding="utf-8") + "\n# local edit\n", encoding="utf-8")
+        r = run("update", "--project", self.project, "--bundle", self.bundle,
+                "--sha256", self.digest, "--apply")
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("手工修改", r.stdout + r.stderr)
+
+    def test_existing_unmanaged_agents_blocks(self):
+        (self.project / "AGENTS.md").write_text("# existing\n", encoding="utf-8")
+        r = run("update", "--project", self.project, "--bundle", self.bundle,
+                "--sha256", self.digest, "--apply")
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("项目已有文件", r.stdout + r.stderr)
+
+    def test_wrong_bundle_hash_rejected(self):
+        r = run("update", "--project", self.project, "--bundle", self.bundle,
+                "--sha256", "0" * 64, "--apply")
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("SHA-256 不匹配", r.stderr)
+
+    def test_zip_path_traversal_rejected(self):
+        bad = self.base / "bad.zip"
+        with zipfile.ZipFile(bad, "w") as z:
+            z.writestr("../escape.txt", "oops")
+        r = run("update", "--project", self.project, "--bundle", bad, "--sha256",
+                hashlib.sha256(bad.read_bytes()).hexdigest())
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("不安全的相对路径", r.stderr)
+
+    def test_project_owned_skill_preserved(self):
+        own = self.project / ".agents/skills/local-skill/SKILL.md"
+        own.parent.mkdir(parents=True)
+        own.write_text("---\nname: local-skill\ndescription: local\n---\n", encoding="utf-8")
+        r = run("update", "--project", self.project, "--bundle", self.bundle,
+                "--sha256", self.digest, "--apply")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertTrue(own.exists())
+
+    def test_profile_content_drift_is_detected(self):
+        r = run("update", "--project", self.project, "--bundle", self.bundle,
+                "--sha256", self.digest, "--apply")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        profile = self.project / ".agent-spec/project-profile.md"
+        profile.write_text("# Changed without version bump\n", encoding="utf-8")
+        r = run("check", "--project", self.project)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("Profile", r.stdout)
+
+    def test_adapter_is_installed_and_locked(self):
+        manifest_path = self.project / ".agent-spec/manifest.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        manifest["adapters"] = ["source-investigation"]
+        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+        adapter = self.project / ".agent-spec/adapters/source-investigation/project-adaptation.md"
+        adapter.parent.mkdir(parents=True)
+        adapter.write_text("# Fixture source rules\n", encoding="utf-8")
+        r = run("update", "--project", self.project, "--bundle", self.bundle,
+                "--sha256", self.digest, "--apply")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        installed = self.project / ".agents/skills/source-investigation/references/project-adaptation.md"
+        self.assertEqual(installed.read_text(encoding="utf-8"), "# Fixture source rules\n")
+        self.assertEqual(run("check", "--project", self.project).returncode, 0)
+
+    def test_missing_adapter_skill_is_rejected(self):
+        manifest_path = self.project / ".agent-spec/manifest.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        manifest["adapters"] = ["does-not-exist"]
+        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+        adapter = self.project / ".agent-spec/adapters/does-not-exist/project-adaptation.md"
+        adapter.parent.mkdir(parents=True)
+        adapter.write_text("# no skill\n", encoding="utf-8")
+        r = run("update", "--project", self.project, "--bundle", self.bundle,
+                "--sha256", self.digest)
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("没有对应共享 Skill", r.stderr)
+
+    def test_process_lock_blocks_concurrent_update(self):
+        lock = self.project / ".agent-spec/.sync.lock"
+        lock.write_text("pid=12345\n", encoding="utf-8")
+        r = run("update", "--project", self.project, "--bundle", self.bundle,
+                "--sha256", self.digest, "--apply")
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("另一个同步进程", r.stderr)
+
+    def test_interrupted_transaction_is_recovered_before_update(self):
+        r = run("update", "--project", self.project, "--bundle", self.bundle,
+                "--sha256", self.digest, "--apply")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        agents = self.project / "AGENTS.md"
+        original = agents.read_bytes()
+        agents.write_text("partially written\n", encoding="utf-8")
+        import base64
+        journal = {"schema_version": 1, "backups": {
+            "AGENTS.md": base64.b64encode(original).decode("ascii")
+        }}
+        (self.project / ".agent-spec/.sync-transaction.json").write_text(json.dumps(journal), encoding="utf-8")
+        r = run("update", "--project", self.project, "--bundle", self.bundle,
+                "--sha256", self.digest, "--apply")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertEqual(agents.read_bytes(), original)
+        self.assertFalse((self.project / ".agent-spec/.sync-transaction.json").exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

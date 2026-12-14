@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "project_id": "caors",
+  "profile_version": "0.1.0",
+  "adapters": [
+    "delivery-verification",
+    "design-evaluation",
+    "dev-flow",
+    "documentation-maintenance",
+    "experimental-validation",
+    "source-investigation"
+  ]
+}
