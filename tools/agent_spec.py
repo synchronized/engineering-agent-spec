@@ -591,6 +591,10 @@ def prepare_update(args):
     print(f"目标 Release：{release_manifest['release']}")
     print(f"项目：{manifest['project_id']}；Profile：{manifest['profile_version']}")
     print(f"新增：{len(additions)}；更新：{len(changes)}；删除：{len(deletes)}")
+    if lock is None:
+        print(f"锁文件新增：{LOCK_REL}")
+    elif lock != new_lock:
+        print(f"锁文件更新：{LOCK_REL}（{lock['agent_spec']['release']} → {release_manifest['release']}）")
     for rel in additions:
         print("  + " + rel)
     for rel in changes:

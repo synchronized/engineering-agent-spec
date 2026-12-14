@@ -87,6 +87,13 @@ class AgentSpecTests(unittest.TestCase):
         self.assertEqual(preview.returncode, 0, preview.stderr)
         self.assertIn("新增：0；更新：0；删除：0", preview.stdout)
         self.assertEqual(snapshot(), installed)
+        self.assertNotIn(".agent-spec/lock.json", preview.stdout)
+
+        # 切换来源时所有托管文件相同，仍应报告锁文件变化。
+        changed = run("diff", *args, "--source", "mirror/agent-spec")
+        self.assertEqual(changed.returncode, 0, changed.stderr)
+        self.assertIn("锁文件更新：.agent-spec/lock.json", changed.stdout)
+        self.assertEqual(snapshot(), installed)
 
     def test_preview_does_not_write(self):
         r = run("update", "--project", self.project, "--bundle", self.bundle, "--sha256", self.digest)
