@@ -124,5 +124,27 @@ class SourceMigrationTests(unittest.TestCase):
         self.assertEqual((self.output / "keep.txt").read_text(encoding="utf-8"), "keep")
 
 
+    def test_shared_source_scan_works_when_checkout_parent_is_named_build(self):
+        nested_source = self.base / "build" / "workspace" / "engineering-agent-spec"
+        (nested_source / "core").mkdir(parents=True)
+        (nested_source / "skills/source-investigation").mkdir(parents=True)
+        (nested_source / "VERSION").write_text("1.0.0-test\n", encoding="utf-8")
+        (nested_source / "core/AGENTS.md").write_text("# Core\n", encoding="utf-8")
+        (nested_source / "skills/source-investigation/SKILL.md").write_text(
+            "---\nname: source-investigation\ndescription: inspect source\n---\n",
+            encoding="utf-8",
+        )
+        result = analyze_shared_source(nested_source)
+        self.assertEqual([item["name"] for item in result["skills"]], ["source-investigation"])
+
+    def test_project_script_inventory_works_when_checkout_parent_is_named_build(self):
+        nested_project = self.base / "build" / "workspace" / "sample-project"
+        (nested_project / "scripts").mkdir(parents=True)
+        (nested_project / "README.md").write_text("# Sample\n", encoding="utf-8")
+        (nested_project / "scripts/check.py").write_text("print('ok')\n", encoding="utf-8")
+        result = analyze_project(nested_project)
+        self.assertEqual(result["inventory"]["scripts"], ["scripts/check.py"])
+
+
 if __name__ == "__main__":
     unittest.main()

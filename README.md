@@ -1,6 +1,6 @@
 # Engineering Agent Specification
 
-- 版本：v1.0.0-rc.7
+- 版本：v1.0.0-rc.8
 - 状态：源码迁移模式候选版（Release Candidate）
 - 许可证：MIT
 - 仓库：`synchronized/engineering-agent-spec`
@@ -43,13 +43,13 @@ python tools/agent_spec.py init --project ../my-project --apply
 # 使用固定 Bundle 安装或升级（先预览）
 python tools/agent_spec.py update \
   --project ../my-project \
-  --bundle dist/engineering-agent-spec-v1.0.0-rc.7.zip \
+  --bundle dist/engineering-agent-spec-v1.0.0-rc.8.zip \
   --sha256 <trusted-sha256>
 
 # 明确授权后执行写入
 python tools/agent_spec.py update \
   --project ../my-project \
-  --bundle dist/engineering-agent-spec-v1.0.0-rc.7.zip \
+  --bundle dist/engineering-agent-spec-v1.0.0-rc.8.zip \
   --sha256 <trusted-sha256> \
   --apply
 
@@ -63,6 +63,12 @@ python tools/agent_spec.py verify --project ../my-project
 - **Release Mode**：`package` 生成固定版本 Bundle；`diff`、`update` 使用 Bundle 完成可复现的安装和升级。正式写入要求可信 SHA-256 和 `--apply`。
 
 迁移草案必须输出到项目目录之外的空目录，不会覆盖或删除原项目文件。Skill 名称匹配仅是候选分类，不代表内容或职责等价。
+
+## rc.8 修正
+
+- 修复共享仓库或项目位于名为 `build` 的上级目录时，扫描器错误过滤 Skill 和 scripts 文件的问题。
+- 排除目录规则只检查扫描根目录下的相对路径，不检查绝对路径祖先。
+- 增加对应回归测试。
 
 ## 当前限制
 
