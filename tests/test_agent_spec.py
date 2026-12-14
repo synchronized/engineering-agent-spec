@@ -188,7 +188,7 @@ class AgentSpecTests(unittest.TestCase):
                 "--sha256", self.digest, "--apply")
         self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
         workflow = self.project / ".agent-spec/project-workflow.md"
-        workflow.write_text("# Changed workflow without version bump\\n", encoding="utf-8")
+        workflow.write_text("# Changed workflow without version bump\n", encoding="utf-8")
         r = run("check", "--project", self.project)
         self.assertEqual(r.returncode, 1)
         self.assertIn("Workflow", r.stdout)
@@ -200,19 +200,21 @@ class AgentSpecTests(unittest.TestCase):
         manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
         adapter = self.project / ".agent-spec/adapters/source-investigation/project-adaptation.md"
         adapter.parent.mkdir(parents=True)
-        adapter.write_text("# Original adapter\\n", encoding="utf-8")
+        adapter.write_text("# Original adapter\n", encoding="utf-8")
         r = run("update", "--project", self.project, "--bundle", self.bundle,
                 "--sha256", self.digest, "--apply")
         self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
-        adapter.write_text("# Edited adapter without sync\\n", encoding="utf-8")
+        adapter.write_text("# Edited adapter without sync\n", encoding="utf-8")
         r = run("check", "--project", self.project)
         self.assertEqual(r.returncode, 1)
         self.assertIn("Adapter", r.stdout)
 
-    def test_shared_core_has_no_known_unresolved_project_placeholder(self):
-        core = (ROOT / "core/AGENTS.md").read_text(encoding="utf-8")
-        self.assertNotIn("适合 当前项目", core)
-        self.assertIn("适合本项目", core)
+    def test_shared_core_and_skills_have_no_unresolved_project_placeholder(self):
+        shared_files = [ROOT / "core/AGENTS.md", *sorted((ROOT / "skills").rglob("SKILL.md"))]
+        self.assertTrue(shared_files)
+        for path in shared_files:
+            text = path.read_text(encoding="utf-8")
+            self.assertNotRegex(text, r"适合\\s+当前项目", str(path))
 
 
 if __name__ == "__main__":
