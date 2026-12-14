@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.0.0-rc.8
+
+- 修复 checkout 绝对路径包含 `build` 时错误过滤共享 Skills 和项目 scripts 的扫描缺陷。
+- 增加共享源码 Skill 扫描和项目脚本清单的路径回归测试。
+
+
 ## v1.0.0-rc.7
 
 - `analyze` 直接扫描项目工作树，不依赖发行包。
