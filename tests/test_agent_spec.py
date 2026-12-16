@@ -5,6 +5,7 @@ import io
 import json
 from pathlib import Path
 import tempfile
+import shutil
 import sys
 import unittest
 import zipfile
@@ -57,6 +58,23 @@ class AgentSpecTests(unittest.TestCase):
 
     def tearDown(self):
         self.tmp.cleanup()
+
+    def test_caors_example_generates_current_workflow(self):
+        project = self.base / "caors"
+        shutil.copytree(ROOT / "examples/caors/.agent-spec", project / ".agent-spec")
+        args = ("--project", project, "--bundle", self.bundle, "--sha256", self.digest)
+        result = run("update", *args, "--apply")
+        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+        self.assertEqual(run("verify", "--project", project).returncode, 0)
+        preview = run("diff", *args)
+        self.assertEqual(preview.returncode, 0, preview.stderr)
+        self.assertIn("新增：0；更新：0；删除：0", preview.stdout)
+        workflow = (project / "AGENTS.md").read_text(encoding="utf-8")
+        adapter = project / ".agents/skills/dev-flow/references/project-adaptation.md"
+        self.assertIn("docs/engineering/release.md", workflow)
+        self.assertIn("准备 PR", adapter.read_text(encoding="utf-8"))
+        for text in (workflow, adapter.read_text(encoding="utf-8")):
+            self.assertNotRegex(text, r"docs/(versions|plans|records)/")
 
     def test_repeatable_bundle(self):
         other = self.base / "repeat.zip"

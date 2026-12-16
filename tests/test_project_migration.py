@@ -40,6 +40,18 @@ class SourceMigrationTests(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
+    def test_discovers_guides_and_engineering_documents(self):
+        entries = ["docs/guides/build.md", "docs/guides/development.md",
+                   "docs/engineering/README.md", "docs/engineering/development.md",
+                   "docs/engineering/ci.md", "docs/engineering/release.md"]
+        for name in entries:
+            path = self.project / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("# Guide\n", encoding="utf-8")
+        found = analyze_project(self.project)["inventory"]["documentation_entries"]
+        self.assertTrue(set(entries).issubset(found))
+        self.assertNotIn("docs/guides/release.md", found)
+
     def test_analyze_shared_source_reads_worktree_without_bundle(self):
         result = analyze_shared_source(self.source)
         self.assertEqual(result["release"], "1.0.0-test")
