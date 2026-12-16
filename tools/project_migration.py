@@ -21,7 +21,9 @@ SHARED_SKILLS = {
 DOC_ENTRY_CANDIDATES = [
     "README.md", "DOCUMENTATION_GUIDE.md", "docs/README.md",
     "docs/guides/development.md", "docs/guides/build.md", "docs/guides/ci.md",
-    "docs/guides/release.md", "docs/roadmap.md", "CONTRIBUTING.md",
+    "docs/guides/release.md", "docs/engineering/README.md",
+    "docs/engineering/development.md", "docs/engineering/ci.md",
+    "docs/engineering/release.md", "docs/roadmap.md", "CONTRIBUTING.md",
 ]
 BUILD_FILES = [
     "CMakeLists.txt", "CMakePresets.json", "pyproject.toml", "Cargo.toml",
