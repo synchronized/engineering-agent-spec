@@ -1,6 +1,6 @@
 # Engineering Agent Specification
 
-- 版本：v1.0.0-rc.10
+- 版本：v1.0.0-rc.11
 - 状态：源码迁移模式候选版（Release Candidate）
 - 许可证：MIT
 - 仓库：`synchronized/engineering-agent-spec`
@@ -43,13 +43,13 @@ python tools/agent_spec.py init --project ../my-project --apply
 # 使用固定 Bundle 安装或升级（先预览）
 python tools/agent_spec.py update \
   --project ../my-project \
-  --bundle dist/engineering-agent-spec-v1.0.0-rc.10.zip \
+  --bundle dist/engineering-agent-spec-v1.0.0-rc.11.zip \
   --sha256 <trusted-sha256>
 
 # 明确授权后执行写入
 python tools/agent_spec.py update \
   --project ../my-project \
-  --bundle dist/engineering-agent-spec-v1.0.0-rc.10.zip \
+  --bundle dist/engineering-agent-spec-v1.0.0-rc.11.zip \
   --sha256 <trusted-sha256> \
   --apply
 
@@ -81,6 +81,14 @@ python tools/agent_spec.py verify --project ../my-project
 - 按交付阶段与实际影响选择验证范围，复用有效证据并避免重复触发 CI。发布验收仍需核对冻结提交。
 - 修复 `diff` 读取未定义参数导致预览失败的问题，补充[已有项目首次接入步骤](docs/source-based-migration.md)。
 - 固定 Bundle 中各文件的时间与平台标记。同一提交、相同输入字节和压缩环境下重复打包可得到相同 SHA-256。
+
+## rc.11 更新
+
+- `dev-flow` 明确两种发布流程的适用条件。项目允许且分支保护支持时，可在候选提交验收通过后快进合并。需要新合并提交时，对最终提交执行发布验收。
+- `delivery-verification` 核对 CI 实测提交、标签、制品清单和下载摘要。复用通过验收的同一批制品，字节变化时重新验收。
+- 迁移工具新增对 `docs/engineering/` 下工程文档入口的识别，保留 `docs/guides/` 兼容性。同步更新仓库内的 CAORS 适配示例。
+
+升级 Bundle 只更新共享规范。项目的 Actions 触发条件、合并策略和发布脚本需在对应项目中配置。
 
 ## 当前限制
 
