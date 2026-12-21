@@ -3,6 +3,8 @@ import contextlib
 import importlib.util
 import io
 import json
+import re
+import shlex
 from pathlib import Path
 import tempfile
 import shutil
@@ -24,6 +26,52 @@ def run(*args):
     with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
         code = agent_spec.main([str(arg) for arg in args])
     return SimpleNamespace(returncode=code, stdout=stdout.getvalue(), stderr=stderr.getvalue())
+
+
+class DocumentationTests(unittest.TestCase):
+    def test_guide_links_and_simple_headings(self):
+        # 现行指南的相对链接与简单标题，不模拟完整 Markdown 渲染器。
+        for guide in ("README.md", "docs/README.md", "docs/source-based-migration.md"):
+            page = ROOT / guide
+            for link in re.findall(r"\]\(([^)]+)\)", page.read_text(encoding="utf-8")):
+                if "://" in link or link.startswith("mailto:"):
+                    continue
+                with self.subTest(guide=guide, link=link):
+                    path, _, anchor = link.partition("#")
+                    target = page.parent / path if path else page
+                    self.assertTrue(target.exists(), target)
+                    if anchor:
+                        headings = re.findall(r"^#{1,6} +(.+)$", target.read_text(encoding="utf-8"), re.M)
+                        self.assertIn(anchor, {h.lower().replace(" ", "-") for h in headings})
+
+    def test_current_cli_examples_parse_without_execution(self):
+        parser = agent_spec.parser()
+        commands = set()
+        for guide in ("README.md", "docs/source-based-migration.md"):
+            text = (ROOT / guide).read_text(encoding="utf-8")
+            for line in text.splitlines():
+                if line.startswith("python tools/agent_spec.py "):
+                    with self.subTest(guide=guide, example=line):
+                        args = shlex.split(line)[2:]
+                        commands.add(args[0])
+                        errors = io.StringIO()
+                        with contextlib.redirect_stderr(errors):
+                            try:
+                                parser.parse_args(args)
+                            except SystemExit:
+                                self.fail(errors.getvalue())
+        self.assertTrue({"init", "analyze", "migrate", "diff", "update", "check", "verify"} <= commands)
+
+    def test_skill_navigation_and_installable_resources(self):
+        index = (ROOT / "docs/README.md").read_text(encoding="utf-8")
+        skills = set((ROOT / "skills").glob("*/SKILL.md"))
+        linked = {(ROOT / "docs" / rel).resolve()
+                  for rel in re.findall(r"\]\(([^)]+/SKILL\.md)\)", index)}
+        self.assertEqual(skills, linked)
+        for skill in skills:
+            for rel in re.findall(r"\]\((references/[^)]+)\)", skill.read_text(encoding="utf-8")):
+                with self.subTest(skill=skill, ref=rel):
+                    self.assertTrue((skill.parent / rel).is_file())
 
 
 class AgentSpecTests(unittest.TestCase):
@@ -93,6 +141,31 @@ class AgentSpecTests(unittest.TestCase):
         self.assertNotEqual(run("verify", "--project", self.project).returncode, 0)
         self.assertNotEqual(run("update", *args, "--apply").returncode, 0)
         self.assertEqual(template.read_text(encoding="utf-8"), "local edit")
+
+    def test_documentation_review_bundle_preserves_references_and_adapter(self):
+        name = "documentation-quality-review"
+        base = self.project / ".agent-spec"
+        manifest = base / "manifest.json"
+        data = json.loads(manifest.read_bytes())
+        data["adapters"] = [name]
+        manifest.write_text(json.dumps(data), encoding="utf-8")
+        adapter = base / "adapters" / name / "project-adaptation.md"
+        adapter.parent.mkdir(parents=True)
+        adapter.write_bytes(b"Local documentation policy\n")
+        args = ("--project", self.project, "--bundle", self.bundle, "--sha256", self.digest)
+        result = run("update", *args, "--apply")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        dest = self.project / ".agents/skills" / name
+        source = ROOT / "skills" / name
+        for file in source.rglob("*.md"):
+            self.assertEqual((dest / file.relative_to(source)).read_bytes(), file.read_bytes())
+        self.assertEqual((dest / "references/project-adaptation.md").read_bytes(), adapter.read_bytes())
+        self.assertEqual(run("verify", "--project", self.project).returncode, 0)
+        resource = dest / "references/reader-journey.md"
+        resource.write_bytes(b"local edit")
+        self.assertNotEqual(run("verify", "--project", self.project).returncode, 0)
+        self.assertNotEqual(run("update", *args, "--apply").returncode, 0)
+        self.assertEqual(resource.read_bytes(), b"local edit")
 
     def test_repeatable_bundle(self):
         other = self.base / "repeat.zip"

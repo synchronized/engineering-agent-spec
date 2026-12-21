@@ -102,17 +102,19 @@ class SourceMigrationTests(unittest.TestCase):
         self.assertIn("git_status_porcelain", shared)
 
     def test_migration_distinguishes_shared_matches_and_local_skills(self):
-        for name in ("test-quality-review", "local-only"):
+        for name in ("documentation-quality-review", "test-quality-review", "local-only"):
             path = self.project / ".agents/skills" / name / "SKILL.md"
             path.parent.mkdir(parents=True)
             path.write_text(f"---\nname: {name}\ndescription: custom\n---\n", encoding="utf-8")
         report = analyze_project(self.project)
         kinds = {s["name"]: s["classification"] for s in report["inventory"]["skills"]}
         self.assertEqual(kinds["test-quality-review"], "shared-name-candidate")
+        self.assertEqual(kinds["documentation-quality-review"], "shared-name-candidate")
         self.assertEqual(kinds["local-only"], "project-owned-candidate")
         create_migration_draft(self.project, self.output, report, "sample", analyze_shared_source(ROOT))
         inventory = json.loads((self.output / "shared-source-inventory.json").read_bytes())
-        self.assertEqual(inventory["project_skill_name_matches"], ["engineering-task", "test-quality-review"])
+        self.assertEqual(inventory["project_skill_name_matches"],
+                         ["documentation-quality-review", "engineering-task", "test-quality-review"])
         self.assertEqual(inventory["project_only_skill_names"], ["local-only"])
 
     def test_analyze_cli_rejects_output_inside_project(self):
