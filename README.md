@@ -1,60 +1,83 @@
 # Engineering Agent Specification
 
-- 版本：v1.0.0-rc.11
+- 版本：v1.0.0-rc.12
 - 状态：源码迁移模式候选版（Release Candidate）
 - 许可证：MIT
 - 仓库：`synchronized/engineering-agent-spec`
 
 ## 本版本内容
 
-1. 通用 Agent Core 和 11 个共享 Skills。
+1. 通用 Agent Core 和 13 个共享 Skills。
 2. Project Profile、Project Workflow 和 Adapter 机制。
 3. Python CLI：`tools/agent_spec.py`。
 4. 直接扫描项目和共享仓库源码的 `analyze`、`migrate` 命令。
 5. Bundle 打包、检查、差异预览、更新和验证命令。
 6. 自动化测试：`tests/`。
 
-## 常用命令
+## 选择文档任务
+
+- 日常更新、拆分或迁移文档，使用 [documentation-maintenance](skills/documentation-maintenance/SKILL.md)。
+- 排查用户为何无法按文档完成任务，使用 [documentation-quality-review](skills/documentation-quality-review/SKILL.md)。例如「从首次接入者的角度审查安装指南，核对参数、默认值和配置保护，在临时项目复验并报告首次阻塞点」。
+- 查看[全部 Skill 的选择建议和文档索引](docs/README.md)。文档审查按需手动执行，默认只报告发现。
+
+## 审查测试质量
+
+使用 [test-quality-review](skills/test-quality-review/SKILL.md) 审查测试有效性与工程效率（Test Effectiveness & Efficiency），同时检查确定性、可靠性与可维护性。
+评审变更时可只检查受影响的测试，评估整体测试体系时可做深度审查。
+
+定期执行时，将[周期任务模板](skills/test-quality-review/references/periodic-task.md)交给项目调度器，
+指定目标仓库、时间、可用证据与预算。默认只读并返回报告。共享仓库从 `skills/` 读取，安装后的项目从 `.agents/skills/` 读取。
+安装或升级不会自动启用定时任务。
+
+## 接入前准备
+
+从共享规范源码根目录运行，先准备已有目标目录。示例使用 Python 3.13 和 POSIX shell，路径按实际情况替换。
+发布附件中的 Bundle 包含 Core、Skills 和清单，运行 CLI 还需对应版本的源码。当前开发版发布状态见 [CHANGELOG](CHANGELOG.md)。
+
+选择符合现状的一条路径，再进入安装或升级。
+
+- **已有手写规范**。先按[迁移指南](docs/source-based-migration.md)扫描并在外部生成草案，补全项目输入，保留旧文件备份。不要运行 init。
+- **已经安装**。保留现有适配输入和锁文件，直接预览升级。
+- **全新项目**。先预览，在确认目标和写入范围后创建骨架。
 
 ```sh
-# 运行测试
-python -m unittest discover -s tests -v
-
-# 直接扫描项目，不修改项目，也不需要 Bundle
-python tools/agent_spec.py analyze \
-  --project ../caors-core \
-  --format json \
-  --output ../caors-analysis.json
-
-# 直接读取共享仓库源码，生成迁移草案，不需要 Bundle
-python tools/agent_spec.py migrate \
-  --project ../caors-core \
-  --source . \
-  --project-id caors \
-  --output ../caors-migration-draft
-
-# 从共享仓库源码生成正式发行 Bundle
-python tools/agent_spec.py package
-
-# 初始化一个全新项目的适配目录（先预览）
 python tools/agent_spec.py init --project ../my-project
 python tools/agent_spec.py init --project ../my-project --apply
+```
 
-# 使用固定 Bundle 安装或升级（先预览）
-python tools/agent_spec.py update \
-  --project ../my-project \
-  --bundle dist/engineering-agent-spec-v1.0.0-rc.11.zip \
-  --sha256 <trusted-sha256>
+创建骨架后，在目标项目的 `.agent-spec/manifest.json` 中将 `replace-me` 改为项目标识，例如 `my-project`。
+使用小写字母、数字和连字符，以字母或数字开头。填写同目录的 `project-profile.md` 和 `project-workflow.md`，删除模板提示。
+可参考[项目适配示例](examples/caors/README.md)。安装检查无法判断占位文字或项目事实是否正确。
 
-# 明确授权后执行写入
-python tools/agent_spec.py update \
-  --project ../my-project \
-  --bundle dist/engineering-agent-spec-v1.0.0-rc.11.zip \
-  --sha256 <trusted-sha256> \
-  --apply
+## 安装或升级
 
+以下示例假设固定 ZIP 位于 `dist/`。先将 `BUNDLE` 设置为实际路径，将 `SHA256` 设置为可信渠道核对过的完整摘要。示例文件名对应本源码版本。
+
+```sh
+BUNDLE=dist/engineering-agent-spec-v1.0.0-rc.12.zip
+python tools/agent_spec.py diff --project ../my-project --bundle "$BUNDLE" --sha256 "${SHA256:?请先设置可信摘要}"
+```
+
+审查项目标识、增删、更新与锁文件变化。未托管文件冲突按[首次接管步骤](docs/source-based-migration.md#首次接管已有规范)处理。
+托管文件发生漂移时先备份差异，将需保留的定制移入项目适配。确认内容已承接后，从可信备份恢复与原锁文件一致的托管文件，再重新预览。无法确认时停止写入，保留原文件和锁。
+确认写入授权后在同一终端逐条执行，任一步失败先停止处理。
+
+```sh
+python tools/agent_spec.py update --project ../my-project --bundle "$BUNDLE" --sha256 "$SHA256" --apply
 python tools/agent_spec.py check --project ../my-project
 python tools/agent_spec.py verify --project ../my-project
+python tools/agent_spec.py diff --project ../my-project --bundle "$BUNDLE" --sha256 "$SHA256"
+```
+
+预期最后一次预览无文件或锁文件变化。另核实根 `AGENTS.md` 中的项目标识和规则、`.agents/skills/` 中的适配文件及客户端发现情况。
+
+## 开发与打包
+
+在共享仓库运行测试并生成本地 ZIP 和摘要文件。打包前检查 `dist/`，同版本默认输出会被替换。需要保留旧包时用 `--output` 指定新路径。
+
+```sh
+python -m unittest discover -s tests -v
+python tools/agent_spec.py package
 ```
 
 ## Development Mode 与 Release Mode
@@ -63,30 +86,6 @@ python tools/agent_spec.py verify --project ../my-project
 - **Release Mode**：`package` 生成固定版本 Bundle；`diff`、`update` 使用 Bundle 完成可复现的安装和升级。正式写入要求可信 SHA-256 和 `--apply`。
 
 迁移草案必须输出到项目目录之外的空目录，不会覆盖或删除原项目文件。Skill 名称匹配仅是候选分类，不代表内容或职责等价。
-
-## rc.8 修正
-
-- 修复共享仓库或项目位于名为 `build` 的上级目录时，扫描器错误过滤 Skill 和 scripts 文件的问题。
-- 排除目录规则只检查扫描根目录下的相对路径，不检查绝对路径祖先。
-- 增加对应回归测试。
-
-## rc.9 修正
-
-- 修复 Agent Core 和共享 Skills 中残留的“适合 当前项目”占位表达，统一为自然的通用表述。
-- 项目与共享源码扫描报告将 Git 工作区状态明确区分为 clean、dirty、unknown，不再把无法读取 Git 状态误报为干净。
-- 确认并加强 Project Manifest、Profile、Workflow 和 Adapter 输入内容的漂移回归测试；Profile 内容哈希检测已在 rc.8 实现，本版补充 Workflow 与 Adapter 覆盖。
-
-## rc.10 更新
-
-- 按交付阶段与实际影响选择验证范围，复用有效证据并避免重复触发 CI。发布验收仍需核对冻结提交。
-- 修复 `diff` 读取未定义参数导致预览失败的问题，补充[已有项目首次接入步骤](docs/source-based-migration.md)。
-- 固定 Bundle 中各文件的时间与平台标记。同一提交、相同输入字节和压缩环境下重复打包可得到相同 SHA-256。
-
-## rc.11 更新
-
-- `dev-flow` 明确两种发布流程的适用条件。项目允许且分支保护支持时，可在候选提交验收通过后快进合并。需要新合并提交时，对最终提交执行发布验收。
-- `delivery-verification` 核对 CI 实测提交、标签、制品清单和下载摘要。复用通过验收的同一批制品，字节变化时重新验收。
-- 迁移工具新增对 `docs/engineering/` 下工程文档入口的识别，保留 `docs/guides/` 兼容性。同步更新仓库内的 CAORS 适配示例。
 
 升级 Bundle 只更新共享规范。项目的 Actions 触发条件、合并策略和发布脚本需在对应项目中配置。
 
