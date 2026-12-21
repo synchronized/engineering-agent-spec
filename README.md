@@ -1,18 +1,27 @@
 # Engineering Agent Specification
 
-- 版本：v1.0.0-rc.11
+- 版本：v1.0.0-rc.12
 - 状态：源码迁移模式候选版（Release Candidate）
 - 许可证：MIT
 - 仓库：`synchronized/engineering-agent-spec`
 
 ## 本版本内容
 
-1. 通用 Agent Core 和 11 个共享 Skills。
+1. 通用 Agent Core 和 12 个共享 Skills。
 2. Project Profile、Project Workflow 和 Adapter 机制。
 3. Python CLI：`tools/agent_spec.py`。
 4. 直接扫描项目和共享仓库源码的 `analyze`、`migrate` 命令。
 5. Bundle 打包、检查、差异预览、更新和验证命令。
 6. 自动化测试：`tests/`。
+
+## 审查测试质量
+
+使用 [test-quality-review](skills/test-quality-review/SKILL.md) 审查测试有效性与工程效率（Test Effectiveness & Efficiency），同时检查确定性、可靠性与可维护性。
+评审变更时可只检查受影响的测试，评估整体测试体系时可做深度审查。
+
+定期执行时，将[周期任务模板](skills/test-quality-review/references/periodic-task.md)交给项目调度器，
+指定目标仓库、时间、可用证据与预算。默认只读并返回报告。共享仓库从 `skills/` 读取，安装后的项目从 `.agents/skills/` 读取。
+安装或升级不会自动启用定时任务。
 
 ## 常用命令
 
@@ -43,13 +52,13 @@ python tools/agent_spec.py init --project ../my-project --apply
 # 使用固定 Bundle 安装或升级（先预览）
 python tools/agent_spec.py update \
   --project ../my-project \
-  --bundle dist/engineering-agent-spec-v1.0.0-rc.11.zip \
+  --bundle dist/engineering-agent-spec-v1.0.0-rc.12.zip \
   --sha256 <trusted-sha256>
 
 # 明确授权后执行写入
 python tools/agent_spec.py update \
   --project ../my-project \
-  --bundle dist/engineering-agent-spec-v1.0.0-rc.11.zip \
+  --bundle dist/engineering-agent-spec-v1.0.0-rc.12.zip \
   --sha256 <trusted-sha256> \
   --apply
 

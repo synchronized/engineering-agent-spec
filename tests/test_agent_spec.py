@@ -76,6 +76,24 @@ class AgentSpecTests(unittest.TestCase):
         for text in (workflow, adapter.read_text(encoding="utf-8")):
             self.assertNotRegex(text, r"docs/(versions|plans|records)/")
 
+    def test_quality_review_resources_are_installed_and_verified(self):
+        args = ("--project", self.project, "--bundle", self.bundle, "--sha256", self.digest)
+        result = run("update", *args, "--apply")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        name = "test-quality-review"
+        source = ROOT / "skills" / name
+        installed = self.project / ".agents/skills" / name
+        self.assertEqual((installed / "SKILL.md").read_bytes(), (source / "SKILL.md").read_bytes())
+        for ref in ("metrics", "periodic-task", "report-template", "review-checklist"):
+            rel = f"references/{ref}.md"
+            self.assertEqual((installed / rel).read_bytes(), (source / rel).read_bytes())
+        self.assertEqual(run("verify", "--project", self.project).returncode, 0)
+        template = installed / "references/report-template.md"
+        template.write_text("local edit", encoding="utf-8")
+        self.assertNotEqual(run("verify", "--project", self.project).returncode, 0)
+        self.assertNotEqual(run("update", *args, "--apply").returncode, 0)
+        self.assertEqual(template.read_text(encoding="utf-8"), "local edit")
+
     def test_repeatable_bundle(self):
         other = self.base / "repeat.zip"
         result = run("package", "--source", ROOT, "--output", other)
@@ -167,11 +185,12 @@ class AgentSpecTests(unittest.TestCase):
     def test_project_owned_skill_preserved(self):
         own = self.project / ".agents/skills/local-skill/SKILL.md"
         own.parent.mkdir(parents=True)
-        own.write_text("---\nname: local-skill\ndescription: local\n---\n", encoding="utf-8")
+        original = b"---\nname: local-skill\ndescription: local\n---\n"
+        own.write_bytes(original)
         r = run("update", "--project", self.project, "--bundle", self.bundle,
                 "--sha256", self.digest, "--apply")
         self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
-        self.assertTrue(own.exists())
+        self.assertEqual(own.read_bytes(), original)
 
     def test_profile_content_drift_is_detected(self):
         r = run("update", "--project", self.project, "--bundle", self.bundle,

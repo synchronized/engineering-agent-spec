@@ -59,7 +59,11 @@ class SourceMigrationTests(unittest.TestCase):
         self.assertEqual(result["core"]["path"], "core/AGENTS.md")
 
     def test_migrate_direct_source_creates_draft_and_does_not_modify_project(self):
-        before = (self.project / "README.md").read_bytes()
+        def snapshot():
+            return {p.relative_to(self.project): p.read_bytes()
+                    for p in self.project.rglob("*") if p.is_file()}
+
+        before = snapshot()
         project_report = analyze_project(self.project)
         shared_report = analyze_shared_source(self.source)
         files = create_migration_draft(
@@ -68,7 +72,7 @@ class SourceMigrationTests(unittest.TestCase):
         self.assertTrue((self.output / ".agent-spec/manifest.json").is_file())
         self.assertTrue((self.output / "shared-source-inventory.json").is_file())
         self.assertIn("1.0.0-test", (self.output / "migration-report.md").read_text(encoding="utf-8"))
-        self.assertEqual((self.project / "README.md").read_bytes(), before)
+        self.assertEqual(snapshot(), before)
         self.assertEqual(len(files), 6)
 
     def test_migrate_cli_uses_source_not_bundle(self):
@@ -96,7 +100,20 @@ class SourceMigrationTests(unittest.TestCase):
         shared = analyze_shared_source(self.source)
         self.assertIn("git_commit", shared)
         self.assertIn("git_status_porcelain", shared)
-        self.assertIn("project_skill_name_matches", shared) if "project_skill_name_matches" in shared else None
+
+    def test_migration_distinguishes_shared_matches_and_local_skills(self):
+        for name in ("test-quality-review", "local-only"):
+            path = self.project / ".agents/skills" / name / "SKILL.md"
+            path.parent.mkdir(parents=True)
+            path.write_text(f"---\nname: {name}\ndescription: custom\n---\n", encoding="utf-8")
+        report = analyze_project(self.project)
+        kinds = {s["name"]: s["classification"] for s in report["inventory"]["skills"]}
+        self.assertEqual(kinds["test-quality-review"], "shared-name-candidate")
+        self.assertEqual(kinds["local-only"], "project-owned-candidate")
+        create_migration_draft(self.project, self.output, report, "sample", analyze_shared_source(ROOT))
+        inventory = json.loads((self.output / "shared-source-inventory.json").read_bytes())
+        self.assertEqual(inventory["project_skill_name_matches"], ["engineering-task", "test-quality-review"])
+        self.assertEqual(inventory["project_only_skill_names"], ["local-only"])
 
     def test_analyze_cli_rejects_output_inside_project(self):
         output = self.project / "analysis.json"
