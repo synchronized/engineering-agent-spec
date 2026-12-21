@@ -10,6 +10,7 @@ import tempfile
 import shutil
 import sys
 import unittest
+from unittest.mock import patch
 import zipfile
 from types import SimpleNamespace
 
@@ -143,7 +144,12 @@ class AgentSpecTests(unittest.TestCase):
         self.assertEqual(template.read_text(encoding="utf-8"), "local edit")
 
     def test_documentation_review_bundle_preserves_references_and_adapter(self):
-        name = "documentation-quality-review"
+        self.check_installed_review("documentation-quality-review", "reader-journey.md")
+
+    def test_build_review_bundle_preserves_references_and_adapter(self):
+        self.check_installed_review("build-system-review", "incremental-cache.md")
+
+    def check_installed_review(self, name, sample):
         base = self.project / ".agent-spec"
         manifest = base / "manifest.json"
         data = json.loads(manifest.read_bytes())
@@ -151,7 +157,7 @@ class AgentSpecTests(unittest.TestCase):
         manifest.write_text(json.dumps(data), encoding="utf-8")
         adapter = base / "adapters" / name / "project-adaptation.md"
         adapter.parent.mkdir(parents=True)
-        adapter.write_bytes(b"Local documentation policy\n")
+        adapter.write_bytes(b"Local policy\n")
         args = ("--project", self.project, "--bundle", self.bundle, "--sha256", self.digest)
         result = run("update", *args, "--apply")
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -161,11 +167,31 @@ class AgentSpecTests(unittest.TestCase):
             self.assertEqual((dest / file.relative_to(source)).read_bytes(), file.read_bytes())
         self.assertEqual((dest / "references/project-adaptation.md").read_bytes(), adapter.read_bytes())
         self.assertEqual(run("verify", "--project", self.project).returncode, 0)
-        resource = dest / "references/reader-journey.md"
+        resource = dest / "references" / sample
+        self.assertTrue(resource.is_file())
         resource.write_bytes(b"local edit")
         self.assertNotEqual(run("verify", "--project", self.project).returncode, 0)
         self.assertNotEqual(run("update", *args, "--apply").returncode, 0)
         self.assertEqual(resource.read_bytes(), b"local edit")
+
+    def test_invalid_skill_does_not_replace_previous_bundle(self):
+        source = self.base / "source"
+        (source / "core").mkdir(parents=True)
+        (source / "core/AGENTS.md").write_bytes(b"Core\n")
+        (source / "VERSION").write_bytes(b"1.0.0\n")
+        skill = source / "skills/example/SKILL.md"
+        skill.parent.mkdir(parents=True)
+        skill.write_bytes(b"---\nname: example\ndescription: demo\n---\n")
+        bundle = self.base / "release.zip"
+        args = ("package", "--source", source, "--output", bundle)
+        self.assertEqual(run(*args).returncode, 0)
+        digest = bundle.with_suffix(".zip.sha256")
+        original = (bundle.read_bytes(), digest.read_bytes())
+        skill.write_bytes(b"---\nname: renamed\ndescription: demo\n---\n")
+        result = run(*args)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("skills/example/SKILL.md", result.stderr)
+        self.assertEqual((bundle.read_bytes(), digest.read_bytes()), original)
 
     def test_repeatable_bundle(self):
         other = self.base / "repeat.zip"
@@ -221,6 +247,75 @@ class AgentSpecTests(unittest.TestCase):
                 "--sha256", self.digest, "--apply")
         self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
         self.assertIn("新增：0；更新：0；删除：0", r.stdout)
+
+    def test_incremental_update_writes_only_changed_outputs(self):
+        args = ("--project", self.project, "--bundle", self.bundle, "--sha256", self.digest, "--apply")
+        self.assertEqual(run("update", *args).returncode, 0)
+
+        def writes(*extra):
+            with patch.object(agent_spec, "atomic_write", wraps=agent_spec.atomic_write) as write:
+                result = run("update", *args, *extra)
+                self.assertEqual(result.returncode, 0, result.stderr)
+            return [call.args[0].relative_to(self.project.resolve()).as_posix()
+                    for call in write.call_args_list]
+
+        self.assertEqual(writes(), [])
+        journal, lock = agent_spec.JOURNAL_REL, agent_spec.LOCK_REL
+        mirror = ("--source", "mirror/spec")
+        self.assertEqual(writes(*mirror), [journal, lock])
+        self.assertEqual(writes(*mirror), [])
+        (self.project / ".agent-spec/project-profile.md").write_bytes(b"New profile\n")
+        self.assertEqual(writes(*mirror), [journal, "AGENTS.md", lock])
+        entry = ".agents/skills/build-system-review/SKILL.md"
+        (self.project / entry).unlink()
+        self.assertEqual(writes(*mirror), [journal, entry, lock])
+        self.assertEqual(run("verify", "--project", self.project).returncode, 0)
+
+    def test_incremental_update_rolls_back_on_lock_write_failure(self):
+        args = ("--project", self.project, "--bundle", self.bundle, "--sha256", self.digest, "--apply")
+        self.assertEqual(run("update", *args).returncode, 0)
+        agents = self.project / "AGENTS.md"
+        lock = self.project / agent_spec.LOCK_REL
+        previous = agents.read_bytes(), lock.read_bytes()
+        (self.project / ".agent-spec/project-profile.md").write_bytes(b"Revised\n")
+        write = agent_spec.atomic_write
+
+        def fail_lock(path, data):
+            if path == lock.resolve():
+                self.assertNotEqual(agents.read_bytes(), previous[0])
+                raise OSError("simulated lock write failure")
+            write(path, data)
+
+        with patch.object(agent_spec, "atomic_write", side_effect=fail_lock):
+            with self.assertRaisesRegex(OSError, "simulated lock write failure"):
+                run("update", *args)
+        self.assertEqual((agents.read_bytes(), lock.read_bytes()), previous)
+        self.assertFalse((self.project / agent_spec.JOURNAL_REL).exists())
+        self.assertEqual(run("update", *args).returncode, 0)
+        self.assertEqual(run("verify", "--project", self.project).returncode, 0)
+
+    def test_removed_adapter_is_not_counted_as_update_and_drift_blocks_removal(self):
+        args = ("--project", self.project, "--bundle", self.bundle, "--sha256", self.digest)
+        manifest = self.project / ".agent-spec/manifest.json"
+        original = manifest.read_bytes()
+        data = json.loads(original)
+        data["adapters"] = ["build-system-review"]
+        manifest.write_text(json.dumps(data), encoding="utf-8")
+        adapter = self.project / ".agent-spec/adapters/build-system-review/project-adaptation.md"
+        adapter.parent.mkdir(parents=True)
+        adapter.write_bytes(b"Local policy\n")
+        self.assertEqual(run("update", *args, "--apply").returncode, 0)
+        installed = self.project / ".agents/skills/build-system-review/references/project-adaptation.md"
+        manifest.write_bytes(original)
+        installed.write_bytes(b"local change")
+        self.assertEqual(run("update", *args, "--apply").returncode, 2)
+        self.assertEqual(installed.read_bytes(), b"local change")
+        installed.write_bytes(adapter.read_bytes())
+        self.assertIn("新增：0；更新：0；删除：1", run("diff", *args).stdout)
+        self.assertEqual(run("update", *args, "--apply").returncode, 0)
+        self.assertFalse(installed.exists())
+        self.assertTrue(adapter.exists())
+        self.assertEqual(run("verify", "--project", self.project).returncode, 0)
 
     def test_drift_blocks_update(self):
         r = run("update", "--project", self.project, "--bundle", self.bundle,

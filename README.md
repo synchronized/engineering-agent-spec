@@ -1,18 +1,25 @@
 # Engineering Agent Specification
 
-- 版本：v1.0.0-rc.12
+- 版本：v1.0.0-rc.13
 - 状态：源码迁移模式候选版（Release Candidate）
 - 许可证：MIT
 - 仓库：`synchronized/engineering-agent-spec`
 
 ## 本版本内容
 
-1. 通用 Agent Core 和 13 个共享 Skills。
+1. 通用 Agent Core 和 14 个共享 Skills。
 2. Project Profile、Project Workflow 和 Adapter 机制。
 3. Python CLI：`tools/agent_spec.py`。
 4. 直接扫描项目和共享仓库源码的 `analyze`、`migrate` 命令。
 5. Bundle 打包、检查、差异预览、更新和验证命令。
 6. 自动化测试：`tests/`。
+
+## 审查构建系统
+
+手动使用 [build-system-review](skills/build-system-review/SKILL.md) 审查构建图、依赖、缓存、安装消费与 CI 成本。
+例如「对照干净构建、无改动重跑和单项变更，核实哪些输出被重写，检查增量结果是否与同输入的干净构建一致」。
+支持增量、专项和深度审查。默认只读，项目特定命令、支持矩阵与运行预算可写入项目的
+`.agent-spec/adapters/build-system-review/project-adaptation.md`，并在 manifest 的 adapters 中声明该 Skill。
 
 ## 选择文档任务
 
@@ -54,7 +61,7 @@ python tools/agent_spec.py init --project ../my-project --apply
 以下示例假设固定 ZIP 位于 `dist/`。先将 `BUNDLE` 设置为实际路径，将 `SHA256` 设置为可信渠道核对过的完整摘要。示例文件名对应本源码版本。
 
 ```sh
-BUNDLE=dist/engineering-agent-spec-v1.0.0-rc.12.zip
+BUNDLE=dist/engineering-agent-spec-v1.0.0-rc.13.zip
 python tools/agent_spec.py diff --project ../my-project --bundle "$BUNDLE" --sha256 "${SHA256:?请先设置可信摘要}"
 ```
 
@@ -70,6 +77,7 @@ python tools/agent_spec.py diff --project ../my-project --bundle "$BUNDLE" --sha
 ```
 
 预期最后一次预览无文件或锁文件变化。另核实根 `AGENTS.md` 中的项目标识和规则、`.agents/skills/` 中的适配文件及客户端发现情况。
+rc.13 的 CLI 仍会校验全部托管文件，仅写入新增或内容变化的托管文件。没有文件或锁数据变化时跳过更新事务，进程互斥锁仍正常使用。使用旧版 CLI 安装新 Bundle 不会更新 CLI 自身。
 
 ## 开发与打包
 

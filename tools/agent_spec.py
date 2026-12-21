@@ -365,8 +365,6 @@ def inspect_state(project: Path, desired: dict[str, bytes], lock: dict | None) -
             current = file_hash_or_none(path)
             if current is not None and current != old_hash:
                 conflicts.append(f"{rel}（待移除的旧托管文件已被修改）")
-            elif current is not None:
-                changes.append(rel + "（旧版本文件将移除）")
     return conflicts, additions, changes
 
 
@@ -514,17 +512,19 @@ def cmd_package(args) -> int:
     }
     out = Path(args.output).resolve() if args.output else source / "dist" / f"engineering-agent-spec-v{version}.zip"
     out.parent.mkdir(parents=True, exist_ok=True)
-    tmp = out.with_suffix(out.suffix + ".tmp")
     files["release-manifest.json"] = canonical_json(release_manifest)
-    with zipfile.ZipFile(tmp, "w") as zf:
-        for rel, data in sorted(files.items()):
-            # ZipInfo 默认使用 ZIP 纪元，避免引入打包时刻和宿主平台差异。
-            entry = zipfile.ZipInfo(rel)
-            entry.create_system = 3
-            entry.external_attr = 0o100644 << 16
-            zf.writestr(entry, data, compress_type=zipfile.ZIP_DEFLATED)
-    os.replace(tmp, out)
-    digest = sha256_file(out)
+    with tempfile.TemporaryDirectory(dir=out.parent) as staging:
+        tmp = Path(staging) / "bundle.zip"
+        with zipfile.ZipFile(tmp, "w") as zf:
+            for rel, data in sorted(files.items()):
+                # ZipInfo 默认使用 ZIP 纪元，避免引入打包时刻和宿主平台差异。
+                entry = zipfile.ZipInfo(rel)
+                entry.create_system = 3
+                entry.external_attr = 0o100644 << 16
+                zf.writestr(entry, data, compress_type=zipfile.ZIP_DEFLATED)
+        # 使用安装端的完整校验，避免用无法读取的包替换上次产物。
+        _, _, digest = read_bundle(tmp)
+        os.replace(tmp, out)
     sidecar = out.with_suffix(out.suffix + ".sha256")
     sidecar.write_text(digest + "  " + out.name + "\n", encoding="ascii", newline="\n")
     print(f"已生成：{out}")
@@ -602,7 +602,9 @@ def prepare_update(args):
     for rel in deletes:
         print("  - " + rel)
     if args.apply:
-        apply_transaction(project, desired, deletes, canonical_json(new_lock))
+        writes = {rel: desired[rel] for rel in additions + changes}
+        if writes or deletes or lock != new_lock:
+            apply_transaction(project, writes, deletes, canonical_json(new_lock))
         print("同步完成。")
     else:
         print("仅预览，未修改项目文件。添加 --apply 执行写入。")

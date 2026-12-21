@@ -15,6 +15,7 @@
 | 实施修复、功能或重构 | [工程任务](../skills/engineering-task/SKILL.md) |
 | 检查工程变更的缺陷和风险 | [工程审查](../skills/engineering-review/SKILL.md) |
 | 核查测试能否捕获缺陷及其成本 | [测试质量审查](../skills/test-quality-review/SKILL.md) |
+| 追查构建依赖、重复工作和安装消费风险 | [构建系统审查](../skills/build-system-review/SKILL.md) |
 | 随工程变更修订说明和索引 | [文档维护](../skills/documentation-maintenance/SKILL.md) |
 | 查证读者能否找到、理解并完成任务 | [文档质量审查](../skills/documentation-quality-review/SKILL.md) |
 | 对照目标和证据验收交付 | [交付验收](../skills/delivery-verification/SKILL.md) |
@@ -22,6 +23,6 @@
 
 ## 审查记录与历史资料
 
-- 首轮[测试质量审查](test-quality-review-2026-12-21.md)与[文档质量审查](documentation-quality-review-2026-12-21.md)仅描述各自的基线和样本。
+- 首轮[测试质量审查](test-quality-review-2026-12-21.md)、[文档质量审查](documentation-quality-review-2026-12-21.md)与[构建系统审查](build-system-review-2026-12-21.md)仅描述各自的基线和样本。
 - 历史设计包括 rc.3 的[架构](architecture-v1.0.0-rc.3.md)、[同步契约](synchronization-v1.0.0-rc.3.md)和[验收计划](acceptance-v1.0.0-rc.3.md)，以及 [rc.4 迁移](migration-v1.0.0-rc.4.md)、[rc.5 同步工具](synchronization-tool.md)与 [rc.6 验证工具](migration-and-validation-v1.0.0-rc.6.md)。其中的参数和命令只适用于相应阶段。
 - 缺陷背景见 [rc.8 路径过滤](scan-path-filtering-fix-v1.0.0-rc.8.md)和 [rc.9 迁移状态](rc9-generic-core-and-migration-status.md)。版本变化见[变更记录](../CHANGELOG.md)。

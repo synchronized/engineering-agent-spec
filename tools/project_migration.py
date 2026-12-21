@@ -17,7 +17,7 @@ SHARED_SKILLS = {
     "engineering-review", "problem-framing", "source-investigation",
     "design-evaluation", "experimental-validation",
     "documentation-maintenance", "documentation-quality-review",
-    "delivery-verification", "dev-flow", "test-quality-review",
+    "delivery-verification", "dev-flow", "test-quality-review", "build-system-review",
 }
 DOC_ENTRY_CANDIDATES = [
     "README.md", "DOCUMENTATION_GUIDE.md", "docs/README.md",
