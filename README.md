@@ -1,6 +1,6 @@
 # Engineering Agent Specification
 
-- 版本：v1.0.0-rc.13
+- 版本：v1.0.0-rc.14
 - 状态：源码迁移模式候选版（Release Candidate）
 - 许可证：MIT
 - 仓库：`synchronized/engineering-agent-spec`
@@ -13,6 +13,10 @@
 4. 直接扫描项目和共享仓库源码的 `analyze`、`migrate` 命令。
 5. Bundle 打包、检查、差异预览、更新和验证命令。
 6. 自动化测试：`tests/`。
+
+## 多分支集成
+
+使用 [dev-flow 的批次集成指南](skills/dev-flow/references/batch-integration.md) 选择合入顺序、提交整理方式和验证范围。保留项目必需检查，避免重复手动触发 CI。升级规范不会改变项目的自动触发规则。
 
 ## 审查构建系统
 
@@ -61,7 +65,7 @@ python tools/agent_spec.py init --project ../my-project --apply
 以下示例假设固定 ZIP 位于 `dist/`。先将 `BUNDLE` 设置为实际路径，将 `SHA256` 设置为可信渠道核对过的完整摘要。示例文件名对应本源码版本。
 
 ```sh
-BUNDLE=dist/engineering-agent-spec-v1.0.0-rc.13.zip
+BUNDLE=dist/engineering-agent-spec-v1.0.0-rc.14.zip
 python tools/agent_spec.py diff --project ../my-project --bundle "$BUNDLE" --sha256 "${SHA256:?请先设置可信摘要}"
 ```
 
