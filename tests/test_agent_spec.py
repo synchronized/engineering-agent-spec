@@ -32,7 +32,8 @@ def run(*args):
 class DocumentationTests(unittest.TestCase):
     def test_guide_links_and_simple_headings(self):
         # 现行指南的相对链接与简单标题，不模拟完整 Markdown 渲染器。
-        for guide in ("README.md", "docs/README.md", "docs/source-based-migration.md"):
+        for guide in ("README.md", "docs/README.md", "docs/source-based-migration.md",
+                      "examples/caors/README.md", "skills/documentation-quality-review/SKILL.md"):
             page = ROOT / guide
             for link in re.findall(r"\]\(([^)]+)\)", page.read_text(encoding="utf-8")):
                 if "://" in link or link.startswith("mailto:"):

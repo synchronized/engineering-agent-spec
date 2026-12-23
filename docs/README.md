@@ -18,10 +18,13 @@
 | 追查构建依赖、重复工作和安装消费风险 | [构建系统审查](../skills/build-system-review/SKILL.md) |
 | 随工程变更修订说明和索引 | [文档维护](../skills/documentation-maintenance/SKILL.md) |
 | 查证读者能否找到、理解并完成任务 | [文档质量审查](../skills/documentation-quality-review/SKILL.md) |
+| 排查 Skill 误触发、指令冲突或多余操作 | [文档质量审查的 Skill 专项指南](../skills/documentation-quality-review/references/skill-effectiveness.md) |
 | 对照目标和证据验收交付 | [交付验收](../skills/delivery-verification/SKILL.md) |
 | 管理工作树、PR 和发布 | [开发流程](../skills/dev-flow/SKILL.md) |
 
 ## 审查记录与历史资料
+
+- [分支指令审查](branch-instruction-review-rc17.md)记录 rc.16 到 rc.17 的触发边界、项目覆盖与复验场景。
 
 - 首轮[测试质量审查](test-quality-review-2026-12-21.md)、[文档质量审查](documentation-quality-review-2026-12-21.md)与[构建系统审查](build-system-review-2026-12-21.md)仅描述各自的基线和样本。
 - 历史设计包括 rc.3 的[架构](architecture-v1.0.0-rc.3.md)、[同步契约](synchronization-v1.0.0-rc.3.md)和[验收计划](acceptance-v1.0.0-rc.3.md)，以及 [rc.4 迁移](migration-v1.0.0-rc.4.md)、[rc.5 同步工具](synchronization-tool.md)与 [rc.6 验证工具](migration-and-validation-v1.0.0-rc.6.md)。其中的参数和命令只适用于相应阶段。

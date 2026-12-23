@@ -1,6 +1,6 @@
 # Engineering Agent Specification
 
-- 版本：v1.0.0-rc.16
+- 版本：v1.0.0-rc.17
 - 状态：源码迁移模式候选版（Release Candidate）
 - 许可证：MIT
 - 仓库：`synchronized/engineering-agent-spec`
@@ -18,7 +18,7 @@
 
 默认复用当前可用的开发分支。若当前在主线，首次修改前创建开发分支。多个功能按逻辑分别提交，准备交付时可以直接从该分支提一个 PR。用户或项目另有约定时按其执行。
 
-需要并行隔离、独立评审或紧急交付时再分支处理。多个相关分支可按 [dev-flow 的批次集成指南](skills/dev-flow/references/batch-integration.md) 在本地集成、验证后统一提审。
+切换任务主题无需另开分支或拆分 PR。需要并行隔离、独立评审或独立交付时再分支处理。多个相关分支可按 [dev-flow 的批次集成指南](skills/dev-flow/references/batch-integration.md) 在本地集成、验证后统一提审。
 
 集中提审可以减少逐分支开 PR 触发的检查。升级规范不会改变项目的自动触发规则，推送、更新 PR 和合入主线仍可能分别触发 CI。
 
@@ -33,6 +33,7 @@
 
 - 日常更新、拆分或迁移文档，使用 [documentation-maintenance](skills/documentation-maintenance/SKILL.md)。
 - 排查用户为何无法按文档完成任务，使用 [documentation-quality-review](skills/documentation-quality-review/SKILL.md)。例如「从首次接入者的角度审查安装指南，核对参数、默认值和配置保护，在临时项目复验并报告首次阻塞点」。
+- 排查 Skill 误触发、指令冲突或多余操作时，手动使用文档质量审查的 [Skill 描述与指令有效性审查](skills/documentation-quality-review/references/skill-effectiveness.md)。例如「比较主线和开发分支上的同一修改请求，找出哪些规则会导致多建分支」。
 - 查看[全部 Skill 的选择建议和文档索引](docs/README.md)。文档审查按需手动执行，默认只报告发现。
 
 ## 审查测试质量
@@ -69,7 +70,7 @@ python tools/agent_spec.py init --project ../my-project --apply
 以下示例假设固定 ZIP 位于 `dist/`。先将 `BUNDLE` 设置为实际路径，将 `SHA256` 设置为可信渠道核对过的完整摘要。示例文件名对应本源码版本。
 
 ```sh
-BUNDLE=dist/engineering-agent-spec-v1.0.0-rc.16.zip
+BUNDLE=dist/engineering-agent-spec-v1.0.0-rc.17.zip
 python tools/agent_spec.py diff --project ../my-project --bundle "$BUNDLE" --sha256 "${SHA256:?请先设置可信摘要}"
 ```
 

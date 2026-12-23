@@ -6,6 +6,8 @@ CAORS 将日常计划留在本地，协作任务写入 Issue 或 PR，发布验�
 
 ## 核对项目规则
 
+此快照的[项目工作流](.agent-spec/project-workflow.md#推荐工作流)要求独立任务从最新 `origin/main` 创建短期分支，优先于共享的分支复用默认值。升级共享包会保留这项项目输入。其他项目如需沿用共享默认值，接入时可仅保留本项目的分支命名、隔离条件与工作树位置。实际项目现行约定请查对应版本。
+
 - [文档职责](https://github.com/synchronized/caors-core/blob/c52826a637d13cce43b13a6e99dd920cec050930/DOCUMENTATION_GUIDE.md)
 - [开发流程](https://github.com/synchronized/caors-core/blob/c52826a637d13cce43b13a6e99dd920cec050930/docs/engineering/development.md)
 - [验证策略](https://github.com/synchronized/caors-core/blob/c52826a637d13cce43b13a6e99dd920cec050930/docs/engineering/ci.md)
