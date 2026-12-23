@@ -1,6 +1,6 @@
 # Engineering Agent Specification
 
-- 版本：v1.0.0-rc.15
+- 版本：v1.0.0-rc.16
 - 状态：源码迁移模式候选版（Release Candidate）
 - 许可证：MIT
 - 仓库：`synchronized/engineering-agent-spec`
@@ -14,9 +14,11 @@
 5. Bundle 打包、检查、差异预览、更新和验证命令。
 6. 自动化测试：`tests/`。
 
-## 多分支集成
+## 开发分支与交付
 
-按交付目标组织 PR。同一目标的小改动优先复用任务分支。并行开发的相关分支可以在本地集成、验证后共提一个 PR。需要独立评审或紧急交付的改动单独处理。详见 [dev-flow 的批次集成指南](skills/dev-flow/references/batch-integration.md)。
+默认复用当前可用的开发分支。若当前在主线，首次修改前创建开发分支。多个功能按逻辑分别提交，准备交付时可以直接从该分支提一个 PR。用户或项目另有约定时按其执行。
+
+需要并行隔离、独立评审或紧急交付时再分支处理。多个相关分支可按 [dev-flow 的批次集成指南](skills/dev-flow/references/batch-integration.md) 在本地集成、验证后统一提审。
 
 集中提审可以减少逐分支开 PR 触发的检查。升级规范不会改变项目的自动触发规则，推送、更新 PR 和合入主线仍可能分别触发 CI。
 
@@ -67,7 +69,7 @@ python tools/agent_spec.py init --project ../my-project --apply
 以下示例假设固定 ZIP 位于 `dist/`。先将 `BUNDLE` 设置为实际路径，将 `SHA256` 设置为可信渠道核对过的完整摘要。示例文件名对应本源码版本。
 
 ```sh
-BUNDLE=dist/engineering-agent-spec-v1.0.0-rc.15.zip
+BUNDLE=dist/engineering-agent-spec-v1.0.0-rc.16.zip
 python tools/agent_spec.py diff --project ../my-project --bundle "$BUNDLE" --sha256 "${SHA256:?请先设置可信摘要}"
 ```
 
