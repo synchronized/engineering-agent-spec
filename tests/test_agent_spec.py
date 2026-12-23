@@ -150,6 +150,12 @@ class AgentSpecTests(unittest.TestCase):
     def test_build_review_bundle_preserves_references_and_adapter(self):
         self.check_installed_review("build-system-review", "incremental-cache.md")
 
+    def test_investigation_bundle_preserves_references_and_adapter(self):
+        self.check_installed_review("source-investigation", "mechanisms.md")
+
+    def test_design_bundle_preserves_references_and_adapter(self):
+        self.check_installed_review("design-evaluation", "tradeoffs.md")
+
     def check_installed_review(self, name, sample):
         base = self.project / ".agent-spec"
         manifest = base / "manifest.json"
