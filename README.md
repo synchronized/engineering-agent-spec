@@ -1,6 +1,6 @@
 # Engineering Agent Specification
 
-- 版本：v1.0.0-rc.14
+- 版本：v1.0.0-rc.15
 - 状态：源码迁移模式候选版（Release Candidate）
 - 许可证：MIT
 - 仓库：`synchronized/engineering-agent-spec`
@@ -16,7 +16,9 @@
 
 ## 多分支集成
 
-使用 [dev-flow 的批次集成指南](skills/dev-flow/references/batch-integration.md) 选择合入顺序、提交整理方式和验证范围。保留项目必需检查，避免重复手动触发 CI。升级规范不会改变项目的自动触发规则。
+按交付目标组织 PR。同一目标的小改动优先复用任务分支。并行开发的相关分支可以在本地集成、验证后共提一个 PR。需要独立评审或紧急交付的改动单独处理。详见 [dev-flow 的批次集成指南](skills/dev-flow/references/batch-integration.md)。
+
+集中提审可以减少逐分支开 PR 触发的检查。升级规范不会改变项目的自动触发规则，推送、更新 PR 和合入主线仍可能分别触发 CI。
 
 ## 审查构建系统
 
@@ -65,7 +67,7 @@ python tools/agent_spec.py init --project ../my-project --apply
 以下示例假设固定 ZIP 位于 `dist/`。先将 `BUNDLE` 设置为实际路径，将 `SHA256` 设置为可信渠道核对过的完整摘要。示例文件名对应本源码版本。
 
 ```sh
-BUNDLE=dist/engineering-agent-spec-v1.0.0-rc.14.zip
+BUNDLE=dist/engineering-agent-spec-v1.0.0-rc.15.zip
 python tools/agent_spec.py diff --project ../my-project --bundle "$BUNDLE" --sha256 "${SHA256:?请先设置可信摘要}"
 ```
 
