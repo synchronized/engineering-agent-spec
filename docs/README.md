@@ -24,6 +24,7 @@
 
 ## 审查记录与历史资料
 
+- [Core 与 14 个 Skill 的有效性审查](skill-effectiveness-review-rc17.md)列出授权边界、重复规则和入口选择正反例。
 - [分支指令审查](branch-instruction-review-rc17.md)记录 rc.16 到 rc.17 的触发边界、项目覆盖与复验场景。
 
 - 首轮[测试质量审查](test-quality-review-2026-12-21.md)、[文档质量审查](documentation-quality-review-2026-12-21.md)与[构建系统审查](build-system-review-2026-12-21.md)仅描述各自的基线和样本。
